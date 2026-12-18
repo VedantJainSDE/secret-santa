@@ -209,7 +209,7 @@ function Bubble({ from, mine, children }: { from: string; mine?: boolean; childr
 
 function RevealCard({ view }: { view: GroupView }) {
   const [confirming, setConfirming] = useState(false);
-  const reveal = useServerAction(revealAllAction);
+  const reveal = useServerAction(revealAllAction, { sound: "reveal" });
   const total = view.members.length;
   return (
     <Card className="space-y-3">

@@ -11,7 +11,7 @@ import type { GroupView } from "@/lib/group-view";
 
 /** What someone sees when they open an invite link for a group they're not in yet. */
 export function InviteScreen({ view }: { view: GroupView }) {
-  const join = useServerAction(joinGroupAction);
+  const join = useServerAction(joinGroupAction, { sound: "join" });
   const organizer = view.members.find((m) => m.isOrganizer)?.name ?? "The organizer";
   const open = view.stage === "LOBBY";
 

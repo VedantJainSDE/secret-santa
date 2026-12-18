@@ -1,9 +1,10 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { useNow } from "@/hooks/use-now";
+import { playSound } from "@/lib/sound/player";
 
-function parts(ms: number) {
-  const s = Math.max(0, Math.floor(ms / 1000));
+function parts(s: number) {
   return [
     { value: String(Math.floor(s / 86400)), unit: "days" },
     { value: String(Math.floor((s % 86400) / 3600)).padStart(2, "0"), unit: "hrs" },
@@ -12,10 +13,24 @@ function parts(ms: number) {
   ];
 }
 
+/** Ticks through the last 10 seconds and chimes at zero, but only when watched live (not on a late page load). */
+function useFinalTicks(secondsLeft: number | null) {
+  const previous = useRef<number | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = secondsLeft;
+    if (secondsLeft === null || before === null || before === secondsLeft) return;
+    if (secondsLeft === 0 && before > 0) playSound("timeUp");
+    else if (secondsLeft > 0 && secondsLeft <= 10) playSound(secondsLeft <= 3 ? "tickFinal" : "tick");
+  }, [secondsLeft]);
+}
+
 /** Live countdown to the wishlist deadline. Shows placeholders during server render. */
 export function Countdown({ until }: { until: string }) {
   const now = useNow();
-  const items = now === null ? parts(0).map((p) => ({ ...p, value: "--" })) : parts(new Date(until).getTime() - now);
+  const secondsLeft = now === null ? null : Math.max(0, Math.floor((new Date(until).getTime() - now) / 1000));
+  useFinalTicks(secondsLeft);
+  const items = secondsLeft === null ? parts(0).map((p) => ({ ...p, value: "--" })) : parts(secondsLeft);
 
   return (
     <div>

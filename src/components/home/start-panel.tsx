@@ -16,8 +16,8 @@ export function StartPanel() {
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [budget, setBudget] = useState("500");
-  const create = useServerAction(createGroupAction);
-  const join = useServerAction(joinGroupAction);
+  const create = useServerAction(createGroupAction, { sound: "join" });
+  const join = useServerAction(joinGroupAction, { sound: "join" });
 
   async function onCreate() {
     const result = await create.run({ name, budget });

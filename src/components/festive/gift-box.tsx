@@ -2,6 +2,7 @@
 
 import { motion, useAnimate } from "motion/react";
 import { useState } from "react";
+import { playSound } from "@/lib/sound/player";
 
 const GOLD = ["#F59E0B", "#FCD34D", "#DC2626", "#FFFFFF"];
 
@@ -23,8 +24,10 @@ export function GiftBox({ onOpened }: { onOpened: () => void }) {
   async function unwrap() {
     if (opening) return;
     setOpening(true);
+    playSound("shake");
     await animate(scope.current, { rotate: [0, -6, 6, -5, 5, -2, 0], scale: [1, 1.04, 1] }, { duration: 0.6 });
     await animate("[data-lid]", { y: -140, rotate: -28, opacity: 0 }, { duration: 0.45, ease: "easeOut" });
+    playSound("unwrap");
     void burstConfetti();
     onOpened();
   }

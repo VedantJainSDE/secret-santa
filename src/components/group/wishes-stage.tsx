@@ -13,6 +13,7 @@ import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/cn";
 import { EMOJI_PALETTE, PLEASE_NO_PRESETS, RULES } from "@/lib/constants";
 import type { GroupView, MyWishes } from "@/lib/group-view";
+import { playSound } from "@/lib/sound/player";
 import { GroupBody } from "./group-header";
 import { OrganizerLabel } from "./organizer-label";
 
@@ -260,6 +261,7 @@ function OrganizerDrawCard({ view }: { view: GroupView }) {
     const result = await drawNames.run({ groupId: view.id, relax });
     if (!result.ok) return;
     if (result.data.ok) {
+      playSound("draw");
       setConfirming(false);
       setConflict(null);
     } else {
