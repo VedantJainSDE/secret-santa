@@ -2,6 +2,7 @@
 import Link from "next/link";
 import type { GroupSummary, Stage } from "@/lib/group-view";
 import { cn } from "@/lib/cn";
+import { DeleteGroupButton } from "@/components/group/delete-group-button";
 import { Icon, type IconName } from "@/components/ui/icon";
 
 type StageStyle = {
@@ -56,12 +57,16 @@ const STYLE: Record<Stage, StageStyle> = {
 
 const STEPS = ["Lobby", "Wishes", "Reveal"] as const;
 
-/** One group on the home page: name, a clear stage badge, and where it is on the three-step track. */
+/**
+ * One group on the home page: name, a clear stage badge, and where it is on the three-step track.
+ * Organizers also get a delete button, which sits beside the link rather than inside it.
+ */
 export function GroupCard({ group }: { group: GroupSummary }) {
   const style = STYLE[group.stage];
   const done = style.step > STEPS.length;
 
   return (
+    <div className="relative h-full">
     <Link
       href={`/group/${group.code}`}
       className="card group flex h-full flex-col gap-3.5 p-4 transition hover:-translate-y-0.5 hover:border-red-200 hover:shadow-md"
@@ -70,7 +75,7 @@ export function GroupCard({ group }: { group: GroupSummary }) {
         <span className={cn("flex size-11 flex-none items-center justify-center rounded-xl", style.tile)}>
           <Icon name={style.icon} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className={cn("min-w-0 flex-1", group.isOrganizer && "pr-8")}>
           <p className="truncate font-semibold leading-6">{group.name}</p>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-slate-500">
             <span className="font-mono text-xs tracking-wide">{group.code}</span>
@@ -116,5 +121,9 @@ export function GroupCard({ group }: { group: GroupSummary }) {
         <p className="mt-2 text-[13px] text-slate-500">{style.hint}</p>
       </div>
     </Link>
+    {group.isOrganizer && (
+      <DeleteGroupButton look="icon" groupId={group.id} name={group.name} members={group.members} className="absolute right-10 top-3.5" />
+    )}
+    </div>
   );
 }

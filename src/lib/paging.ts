@@ -16,6 +16,14 @@ export function readPaging(params: Record<string, string | string[] | undefined>
   return { q, page };
 }
 
+/** Read `?year=`: a four-digit year, "all", or (missing or junk) the given default year. */
+export function readYear(params: Record<string, string | string[] | undefined>, fallback: number): number | "all" {
+  const raw = Array.isArray(params.year) ? params.year[0] : params.year;
+  if (raw === "all") return "all";
+  const year = Number(raw);
+  return Number.isInteger(year) && year >= 2000 && year <= 2200 ? year : fallback;
+}
+
 /** Case- and accent-insensitive "contains". */
 export function matches(text: string, query: string) {
   const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();

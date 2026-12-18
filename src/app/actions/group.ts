@@ -10,10 +10,11 @@ import {
   groupIdSchema,
   questionSchema,
   releaseFormsSchema,
+  updateBudgetSchema,
   wishesSchema,
 } from "@/lib/validation";
 
-export async function createGroupAction(input: { name: string; budget: number | string }) {
+export async function createGroupAction(input: { name: string; budgetMin: number | string; budgetMax: number | string }) {
   return runAction(async () => {
     const user = await requireUser();
     return groups.createGroup(user.id, parse(createGroupSchema, input));
@@ -25,6 +26,14 @@ export async function joinGroupAction(input: { code: string }) {
     const user = await requireUser();
     return groups.joinGroup(user.id, parse(groupCodeSchema, input.code));
   });
+}
+
+export async function updateBudgetAction(input: { groupId: string; budgetMin: number | string; budgetMax: number | string }) {
+  return runAction(async () => {
+    const user = await requireUser();
+    const { groupId, ...budget } = parse(updateBudgetSchema, input);
+    await groups.updateBudget(user.id, groupId, budget);
+  }, { message: "Budget updated." });
 }
 
 export async function removeMemberAction(input: { groupId: string; memberId: string }) {
@@ -89,6 +98,14 @@ export async function revealAllAction(input: { groupId: string }) {
     const user = await requireUser();
     await groups.revealAll(user.id, parse(groupIdSchema, input).groupId);
   });
+}
+
+/** `leaving`: called from the group's own page, which navigates away instead of re-rendering into a 404. */
+export async function deleteGroupAction(input: { groupId: string; leaving?: boolean }) {
+  return runAction(async () => {
+    const user = await requireUser();
+    return groups.deleteGroup(user.id, parse(groupIdSchema, input).groupId);
+  }, { message: ({ name }) => `“${name}” was deleted.`, refresh: input.leaving !== true });
 }
 
 export async function startNewRoundAction(input: { groupId: string }) {

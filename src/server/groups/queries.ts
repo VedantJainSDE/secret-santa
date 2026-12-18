@@ -8,33 +8,61 @@ import { db } from "../db";
 import type { CurrentUser } from "../auth/session";
 import { drawDueGroups } from "./commands";
 
+export type GroupYear = number | "all";
+
+export type MyGroupsPage = Page<GroupSummary> & {
+  year: GroupYear;
+  /** Years the user has groups in (newest first, always including this year), with counts. */
+  years: { year: number; count: number }[];
+  /** Groups in the chosen year before searching: decides whether a search box is worth showing. */
+  unfilteredTotal: number;
+  /** Groups in any year: zero means a brand-new player. */
+  allTotal: number;
+};
+
 /**
- * One page of the user's groups, newest first, optionally filtered by name or code.
- * Count and page run in parallel; both use the GroupMember.userId index.
+ * One page of the user's groups, newest first, for one year (by when the group was created, UTC)
+ * or all years, optionally filtered by name or code. Per-year counts come from one grouped query;
+ * a search adds one count. Every query uses the GroupMember.userId index.
  */
-export async function listMyGroups(userId: string, { q = "", page = 1 }: { q?: string; page?: number } = {}): Promise<Page<GroupSummary> & { unfilteredTotal: number }> {
-  const search = q
-    ? { group: { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { code: { contains: q.toUpperCase() } }] } }
-    : {};
-  const where = { userId, ...search };
-  const [total, unfilteredTotal] = await Promise.all([
-    db.groupMember.count({ where }),
-    q ? db.groupMember.count({ where: { userId } }) : null,
+export async function listMyGroups(userId: string, { q = "", page = 1, year }: { q?: string; page?: number; year: GroupYear }): Promise<MyGroupsPage> {
+  const inYear =
+    year === "all" ? {} : { createdAt: { gte: new Date(Date.UTC(year, 0, 1)), lt: new Date(Date.UTC(year + 1, 0, 1)) } };
+  const search = q ? { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { code: { contains: q.toUpperCase() } }] } : {};
+  const where = { userId, group: { ...inYear, ...search } };
+
+  const [perYear, searched] = await Promise.all([
+    db.$queryRaw<{ year: number; count: number }[]>`
+      select extract(year from g."createdAt" at time zone 'UTC')::int as year, count(*)::int as count
+      from "GroupMember" m join "Group" g on g.id = m."groupId"
+      where m."userId" = ${userId}
+      group by 1 order by 1 desc`,
+    q ? db.groupMember.count({ where }) : null,
   ]);
+
+  const thisYear = new Date().getUTCFullYear();
+  const years = perYear.some((y) => y.year === thisYear) ? perYear : [{ year: thisYear, count: 0 }, ...perYear].sort((a, b) => b.year - a.year);
+  const allTotal = perYear.reduce((sum, y) => sum + y.count, 0);
+  const unfilteredTotal = year === "all" ? allTotal : (perYear.find((y) => y.year === year)?.count ?? 0);
+  const total = searched ?? unfilteredTotal;
+
   const current = Math.min(page, pageCount(total));
-  const rows = await db.groupMember.findMany({
-    where,
-    orderBy: [{ joinedAt: "desc" }, { id: "desc" }],
-    skip: (current - 1) * PAGE_SIZE,
-    take: PAGE_SIZE,
-    select: {
-      group: {
-        select: { code: true, name: true, stage: true, organizerId: true, _count: { select: { members: true } } },
-      },
-    },
-  });
+  const rows = total
+    ? await db.groupMember.findMany({
+        where,
+        orderBy: [{ joinedAt: "desc" }, { id: "desc" }],
+        skip: (current - 1) * PAGE_SIZE,
+        take: PAGE_SIZE,
+        select: {
+          group: {
+            select: { id: true, code: true, name: true, stage: true, organizerId: true, _count: { select: { members: true } } },
+          },
+        },
+      })
+    : [];
   return {
     items: rows.map(({ group }) => ({
+      id: group.id,
       code: group.code,
       name: group.name,
       stage: group.stage,
@@ -42,9 +70,12 @@ export async function listMyGroups(userId: string, { q = "", page = 1 }: { q?: s
       isOrganizer: group.organizerId === userId,
     })),
     total,
-    unfilteredTotal: unfilteredTotal ?? total,
     page: current,
     pageCount: pageCount(total),
+    year,
+    years,
+    unfilteredTotal,
+    allTotal,
   };
 }
 
@@ -53,7 +84,8 @@ const groupSelect = {
   id: true,
   code: true,
   name: true,
-  budget: true,
+  budgetMin: true,
+  budgetMax: true,
   currency: true,
   stage: true,
   formsCloseAt: true,
@@ -102,7 +134,8 @@ export async function getGroupView(code: string, user: CurrentUser | null): Prom
     id: group.id,
     code: group.code,
     name: group.name,
-    budget: group.budget,
+    budgetMin: group.budgetMin,
+    budgetMax: group.budgetMax,
     currency: group.currency,
     stage: group.stage,
     formsCloseAt: group.formsCloseAt?.toISOString() ?? null,
@@ -242,7 +275,7 @@ async function loadChain(groupId: string, members: MemberView[]): Promise<ChainL
 export async function getGroupVersion(code: string): Promise<string | null> {
   const rows = await db.$queryRaw<{ version: string }[]>`
     select concat_ws('|',
-      g.stage, g.budget, g.name, g."formsCloseAt", g."formsCloseAt" <= now(),
+      g.stage, g."budgetMin", g."budgetMax", g.name, g."formsCloseAt", g."formsCloseAt" <= now(),
       (select concat_ws(',', count(*), count(u."emailVerifiedAt"), count(m."submittedAt"), count(m."giftReadyAt"), max(m."joinedAt"))
          from "GroupMember" m join "User" u on u.id = m."userId" where m."groupId" = g.id),
       (select concat_ws(',', count(q.id), count(q.answer))

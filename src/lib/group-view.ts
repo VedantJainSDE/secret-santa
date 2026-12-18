@@ -47,7 +47,8 @@ export type GroupView = {
   id: string;
   code: string;
   name: string;
-  budget: number;
+  budgetMin: number;
+  budgetMax: number;
   currency: string;
   stage: Stage;
   formsCloseAt: string | null;
@@ -62,6 +63,7 @@ export type GroupView = {
 };
 
 export type GroupSummary = {
+  id: string;
   code: string;
   name: string;
   stage: Stage;

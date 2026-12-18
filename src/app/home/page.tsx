@@ -12,7 +12,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { LoaderWhileShown } from "@/components/ui/busy-overlay";
 import { Wordmark } from "@/components/wordmark";
 import { getCurrentUser } from "@/server/auth/session";
-import { readPaging } from "@/lib/paging";
+import { readPaging, readYear } from "@/lib/paging";
 import { listMyGroups } from "@/server/groups/queries";
 
 const highlights: Array<[IconName, string]> = [
@@ -29,11 +29,11 @@ const steps: Array<[IconName, string, string]> = [
 
 export default function HomePage({ searchParams }: PageProps<"/home">) {
   return (
-    <main className="pb-20">
+    <main className="festive-page relative overflow-hidden pb-20">
       <RefreshOnReturn />
-      <section className="hero-bg relative overflow-hidden text-white">
-        <Snowfall count={40} />
-        <HeroScene />
+      <Snowfall count={50} fixed />
+      <section className="relative overflow-hidden text-white">
+        <HeroScene fadeOut />
         <Sleigh className="top-24" />
         <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
           <nav className="flex h-16 items-center sm:h-[72px]">
@@ -72,9 +72,9 @@ export default function HomePage({ searchParams }: PageProps<"/home">) {
         <SignedInGroups searchParams={searchParams} />
       </Suspense>
 
-      <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-8">
-        <p className="text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-red-700">How it works</p>
-        <h2 className="mt-2 text-center text-3xl font-semibold tracking-[-0.03em]">Three stages. Zero spreadsheets.</h2>
+      <section className="relative mx-auto max-w-6xl px-4 pt-16 sm:px-8">
+        <p className="text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-300">How it works</p>
+        <h2 className="mt-2 text-center text-3xl font-semibold tracking-[-0.03em] text-white">Three stages. Zero spreadsheets.</h2>
         <ol className="mt-10 grid gap-4 md:grid-cols-3">
           {steps.map(([icon, title, body], i) => (
             <li key={title} className="card p-6">
@@ -114,7 +114,9 @@ async function StartCard() {
 async function SignedInGroups({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
   if (!user) return null;
-  return <MyGroups groups={await listMyGroups(user.id, readPaging(await searchParams))} name={user.name} />;
+  const params = await searchParams;
+  const year = readYear(params, new Date().getUTCFullYear());
+  return <MyGroups groups={await listMyGroups(user.id, { ...readPaging(params), year })} name={user.name} />;
 }
 
 function StartCardSkeleton() {

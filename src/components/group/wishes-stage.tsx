@@ -17,6 +17,7 @@ import { EMOJI_PALETTE, PLEASE_NO_PRESETS, RULES } from "@/lib/constants";
 import { findEmojis } from "@/lib/emoji";
 import type { GroupView, MyWishes } from "@/lib/group-view";
 import { playSound } from "@/lib/sound/player";
+import { BudgetCard } from "./budget-card";
 import { GroupBody } from "./group-header";
 import { OrganizerLabel } from "./organizer-label";
 
@@ -64,6 +65,7 @@ export function WishesStage({ view }: { view: GroupView }) {
       aside={
         <>
           {view.viewer.isOrganizer && <OrganizerDrawCard view={view} />}
+          <BudgetCard view={view} />
           <PreviewCard name={view.viewer.name ?? "You"} {...draft} />
         </>
       }

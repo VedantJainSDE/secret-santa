@@ -61,19 +61,3 @@ export const matchReadyEmail = (to: Recipient, group: { name: string; code: stri
     `Hi ${to.name}, your Secret Santa match in ${group.name} is waiting for you.`,
     "Tap the gift to find out who you're shopping for. Keep it secret!",
   ], { label: "Unwrap my match", href: groupUrl(group.code) });
-
-export const questionEmail = (to: Recipient, group: { name: string; code: string }) =>
-  message(to, "Your Secret Santa asked you something", "You have a question from your Santa", [
-    `Hi ${to.name}, your Santa in ${group.name} sent you an anonymous question.`,
-    "Reply anonymously to help them pick the right gift.",
-  ], { label: "Read and reply", href: groupUrl(group.code) });
-
-export const answerEmail = (to: Recipient, group: { name: string; code: string }) =>
-  message(to, "Your giftee replied", "You got an answer", [
-    `Hi ${to.name}, the person you're shopping for in ${group.name} answered your question.`,
-  ], { label: "See the reply", href: groupUrl(group.code) });
-
-export const revealedEmail = (to: Recipient, group: { name: string; code: string }) =>
-  message(to, `Santas revealed in ${group.name}`, "Who had who?", [
-    `Hi ${to.name}, the organizer of ${group.name} just revealed every Secret Santa.`,
-  ], { label: "See the gift chain", href: groupUrl(group.code) });

@@ -31,10 +31,20 @@ export const verifyCodeSchema = z.object({
   groupCode: groupCodeSchema.optional(),
 });
 
-export const createGroupSchema = z.object({
-  name: trimmed(60).min(2, "Give your group a name"),
-  budget: z.coerce.number().int("Whole numbers only").min(1, "Set a budget").max(1_000_000),
+const amount = (label: string) =>
+  z.coerce.number({ error: `Enter the ${label} amount` }).int("Whole numbers only").min(0, "Amounts can't be negative").max(1_000_000, "That's a very generous budget. Keep it under 10 lakh.");
+
+/** A budget range; set both ends to the same amount for a fixed budget. */
+const budgetRange = z.object({
+  budgetMin: amount("lowest"),
+  budgetMax: amount("highest").min(1, "Set the highest amount"),
 });
+const minAtMostMax = (b: { budgetMin: number; budgetMax: number }) => b.budgetMin <= b.budgetMax;
+const minAtMostMaxError = { message: "The lowest amount can't be more than the highest", path: ["budgetMin"] };
+
+export const createGroupSchema = budgetRange
+  .extend({ name: trimmed(60).min(2, "Give your group a name") })
+  .refine(minAtMostMax, minAtMostMaxError);
 
 export const releaseFormsSchema = z.object({
   groupId: z.string().min(1),
@@ -69,6 +79,10 @@ export const answerSchema = z.object({
 });
 
 export const groupIdSchema = z.object({ groupId: z.string().min(1) });
+
+export const updateBudgetSchema = budgetRange
+  .extend({ groupId: z.string().min(1) })
+  .refine(minAtMostMax, minAtMostMaxError);
 
 export type WishesInput = z.input<typeof wishesSchema>;
 export type WishesData = z.output<typeof wishesSchema>;

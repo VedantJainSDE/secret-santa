@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Snowfall } from "@/components/festive/snowfall";
 import { Countdown } from "@/components/group/countdown";
+import { DeleteGroupButton } from "@/components/group/delete-group-button";
 import { GroupBody, GroupHeader } from "@/components/group/group-header";
 import { InviteScreen } from "@/components/group/invite-screen";
 import { LiveUpdates } from "@/components/group/live-updates";
@@ -10,7 +12,7 @@ import { RevealStage } from "@/components/group/reveal-stage";
 import { Stepper } from "@/components/group/stepper";
 import { LoaderWhileShown } from "@/components/ui/busy-overlay";
 import { WishesStage } from "@/components/group/wishes-stage";
-import { formatMoney } from "@/lib/format";
+import { formatBudget } from "@/lib/format";
 import type { GroupView } from "@/lib/group-view";
 import { groupCodeSchema } from "@/lib/validation";
 import { getCurrentUser } from "@/server/auth/session";
@@ -18,7 +20,8 @@ import { getGroupVersion, getGroupView } from "@/server/groups/queries";
 
 export default function GroupPage({ params }: PageProps<"/group/[code]">) {
   return (
-    <main>
+    <main className="festive-page relative overflow-hidden">
+      <Snowfall count={36} fixed />
       <Suspense fallback={<GroupSkeleton />}>
         <GroupScreen params={params} />
       </Suspense>
@@ -35,7 +38,7 @@ async function GroupScreen({ params }: { params: Promise<{ code: string }> }) {
   const view = await getGroupView(code.data, user);
   if (!view) notFound();
   // Read after the view, which may have just drawn names, so the page and its fingerprint agree.
-  const live = <LiveUpdates code={view.code} version={(await getGroupVersion(view.code)) ?? ""} />;
+  const live = <LiveUpdates code={view.code} version={(await getGroupVersion(view.code)) ?? ""} isOrganizer={view.viewer.isOrganizer} />;
 
   if (!view.viewer.isMember) {
     return (
@@ -52,7 +55,14 @@ async function GroupScreen({ params }: { params: Promise<{ code: string }> }) {
   return (
     <>
       {live}
-      <GroupHeader eyebrow={eyebrow(view)} title={title(view)} right={headerRight(view)} />
+      <GroupHeader
+        eyebrow={eyebrow(view)}
+        title={title(view)}
+        right={headerRight(view)}
+        actions={
+          view.viewer.isOrganizer && <DeleteGroupButton look="header" groupId={view.id} name={view.name} members={view.members.length} />
+        }
+      />
       {view.stage === "LOBBY" && <LobbyStage view={view} />}
       {view.stage === "FORMS" && <WishesStage view={view} />}
       {view.stage === "MATCHED" && <RevealStage view={view} />}
@@ -62,7 +72,7 @@ async function GroupScreen({ params }: { params: Promise<{ code: string }> }) {
 }
 
 const eyebrow = (view: GroupView) =>
-  view.stage === "LOBBY" ? `${view.code} · ${formatMoney(view.budget, view.currency)} budget` : `${view.name} · ${view.members.length} players`;
+  view.stage === "LOBBY" ? `${view.code} · ${formatBudget(view, view.currency)} budget` : `${view.name} · ${view.members.length} players`;
 
 const title = (view: GroupView) =>
   ({ LOBBY: view.name, FORMS: "Your wishlist", MATCHED: "Your match", REVEALED: "Who had who" })[view.stage];
@@ -74,7 +84,7 @@ function GroupSkeleton() {
   return (
     <>
       <LoaderWhileShown />
-      <div className="hero-bg h-56" />
+      <div className="h-56" />
       <GroupBody
         main={<div className="card h-80 animate-pulse" />}
         aside={

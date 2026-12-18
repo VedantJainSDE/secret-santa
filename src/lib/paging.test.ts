@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matches, pageInMemory, readPaging } from "./paging";
+import { matches, pageInMemory, readPaging, readYear } from "./paging";
 
 const people = Array.from({ length: 23 }, (_, i) => `Player ${i + 1}`);
 
@@ -33,5 +33,15 @@ describe("readPaging", () => {
     expect(readPaging({ uq: " ann ", upage: "3" }, "u")).toEqual({ q: "ann", page: 3 });
     expect(readPaging({ page: "-4" })).toEqual({ q: "", page: 1 });
     expect(readPaging({ page: "abc", q: ["x", "y"] })).toEqual({ q: "x", page: 1 });
+  });
+});
+
+describe("readYear", () => {
+  it("defaults to the given year", () => expect(readYear({}, 2026)).toBe(2026));
+  it("reads a year", () => expect(readYear({ year: "2024" }, 2026)).toBe(2024));
+  it("reads all years", () => expect(readYear({ year: "all" }, 2026)).toBe("all"));
+  it("ignores junk", () => {
+    expect(readYear({ year: "abc" }, 2026)).toBe(2026);
+    expect(readYear({ year: "99" }, 2026)).toBe(2026);
   });
 });

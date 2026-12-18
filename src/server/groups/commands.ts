@@ -8,7 +8,7 @@ import { db } from "../db";
 import { announceGroupChange } from "../live/changes";
 import { assertUser, UserError } from "../errors";
 import { sendMany } from "../mail";
-import { answerEmail, formsOpenEmail, matchReadyEmail, questionEmail, reminderEmail, revealedEmail } from "../mail/templates";
+import { formsOpenEmail, matchReadyEmail, reminderEmail } from "../mail/templates";
 import { generateGroupCode } from "./codes";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -34,7 +34,12 @@ async function requireMember(userId: string, groupId: string) {
 const isUniqueViolation = (error: unknown) =>
   error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 
-/** Send notifications after the response is sent, so actions stay fast. */
+/**
+ * Send notifications after the response is sent, so actions stay fast.
+ * Email is kept to the moments a player has to act: sign-in codes, wishlists opening, one reminder
+ * before the deadline (only to those who haven't finished) and the draw. Everything else (questions,
+ * replies, the reveal) shows up live on the group page instead.
+ */
 function notifyLater(build: () => Promise<Parameters<typeof sendMany>[0]>) {
   after(async () => sendMany(await build()));
 }
@@ -47,7 +52,9 @@ const membersToNotify = (groupId: string) =>
 
 // ─── Lobby ──────────────────────────────────────────────────────────────────
 
-export async function createGroup(userId: string, input: { name: string; budget: number }) {
+type Budget = { budgetMin: number; budgetMax: number };
+
+export async function createGroup(userId: string, input: { name: string } & Budget) {
   // Codes are random; retry on the rare collision with the unique index.
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -55,7 +62,8 @@ export async function createGroup(userId: string, input: { name: string; budget:
         data: {
           code: generateGroupCode(),
           name: input.name,
-          budget: input.budget,
+          budgetMin: input.budgetMin,
+          budgetMax: input.budgetMax,
           organizerId: userId,
           members: { create: { userId } },
         },
@@ -91,10 +99,10 @@ export async function joinGroup(userId: string, code: string) {
   return { code };
 }
 
-export async function updateBudget(userId: string, groupId: string, budget: number) {
+export async function updateBudget(userId: string, groupId: string, { budgetMin, budgetMax }: Budget) {
   const group = await requireOrganizer(userId, groupId);
   assertUser(group.stage === "LOBBY" || group.stage === "FORMS", "The budget is locked once names are drawn.");
-  await db.group.update({ where: { id: groupId }, data: { budget } });
+  await db.group.update({ where: { id: groupId }, data: { budgetMin, budgetMax } });
   await announceGroupChange(groupId);
 }
 
@@ -285,13 +293,6 @@ export async function askQuestion(userId: string, groupId: string, text: string)
     throw error;
   }
   await announceGroupChange(groupId);
-  notifyLater(async () => {
-    const receiver = await db.groupMember.findUniqueOrThrow({
-      where: { id: match.receiverId },
-      select: { user: { select: { email: true, name: true } } },
-    });
-    return [questionEmail(receiver.user, me.group)];
-  });
 }
 
 export async function answerQuestion(userId: string, groupId: string, text: string) {
@@ -303,13 +304,6 @@ export async function answerQuestion(userId: string, groupId: string, text: stri
 
   await db.anonymousQA.update({ where: { id: match.question.id }, data: { answer: text, answeredAt: new Date() } });
   await announceGroupChange(groupId);
-  notifyLater(async () => {
-    const giver = await db.groupMember.findUniqueOrThrow({
-      where: { id: match.giverId },
-      select: { user: { select: { email: true, name: true } } },
-    });
-    return [answerEmail(giver.user, me.group)];
-  });
 }
 
 export async function revealAll(userId: string, groupId: string) {
@@ -317,14 +311,24 @@ export async function revealAll(userId: string, groupId: string) {
   assertUser(group.stage === "MATCHED", "Draw names before revealing.");
   await db.group.update({ where: { id: groupId }, data: { stage: "REVEALED", revealedAt: new Date() } });
   await announceGroupChange(groupId);
-  notifyLater(async () => (await membersToNotify(groupId)).map(({ user }) => revealedEmail(user, group)));
+}
+
+/**
+ * Delete a group for everyone, at any stage. Members, wishlists, blocks, matches and questions
+ * go with it (cascading foreign keys). Open group pages hear about it over the live stream.
+ */
+export async function deleteGroup(userId: string, groupId: string) {
+  const group = await requireOrganizer(userId, groupId);
+  await db.group.delete({ where: { id: groupId } });
+  await announceGroupChange(groupId);
+  return { name: group.name };
 }
 
 /** Same crew, fresh round: a new group in the lobby with every player copied over. */
 export async function startNewRound(userId: string, groupId: string) {
   const group = await requireOrganizer(userId, groupId);
   assertUser(group.stage === "REVEALED", "Finish this round first.");
-  const { code } = await createGroup(userId, { name: group.name, budget: group.budget });
+  const { code } = await createGroup(userId, { name: group.name, budgetMin: group.budgetMin, budgetMax: group.budgetMax });
   const next = await db.group.findUniqueOrThrow({ where: { code }, select: { id: true } });
   const members = await db.groupMember.findMany({ where: { groupId, userId: { not: userId } }, select: { userId: true } });
   await db.groupMember.createMany({ data: members.map((m) => ({ groupId: next.id, userId: m.userId })) });

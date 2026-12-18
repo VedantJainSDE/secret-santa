@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/cn";
 import { RULES } from "@/lib/constants";
-import { formatMoney } from "@/lib/format";
+import { formatBudget } from "@/lib/format";
 import type { GroupView, MyMatch } from "@/lib/group-view";
 import { GroupBody } from "./group-header";
 import { OrganizerLabel } from "./organizer-label";
@@ -116,7 +116,7 @@ function MatchDetails({ view, match }: { view: GroupView; match: MyMatch }) {
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="flex h-11 items-center justify-between rounded-[10px] border border-slate-200 px-3">
           <span className="text-sm text-slate-500">Budget</span>
-          <span className="font-semibold tabular-nums">{formatMoney(view.budget, view.currency)}</span>
+          <span className="font-semibold tabular-nums">{formatBudget(view, view.currency)}</span>
         </div>
         <button
           aria-pressed={match.giftReady}

@@ -82,6 +82,16 @@
   .hero-bg {
     background: radial-gradient(120% 90% at 72% 18%, #d92b2b 0%, #b91c1c 46%, #8c1616 100%);
   }
+  /* A whole page in festive red: bright near the top, deepening as you scroll. White cards sit on it. */
+  .festive-page {
+    min-height: 100dvh;
+    background:
+      radial-gradient(130% 60rem at 72% 0, #d92b2b 0%, #b91c1c 45%, #8c1616 100%) no-repeat,
+      #8c1616;
+  }
+  html:has(.festive-page) {
+    background: #8c1616; /* overscroll matches the page instead of flashing grey */
+  }
   .card {
     position: relative;
     border-radius: 1rem;

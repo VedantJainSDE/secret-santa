@@ -1,17 +1,15 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Snowfall } from "@/components/festive/snowfall";
 import { Icon } from "@/components/ui/icon";
 import { Wordmark } from "@/components/wordmark";
 
 /**
- * Red hero for the group page. Content below overlaps it by 3.5rem,
- * so the first card appears to sit in the snow.
+ * Top of the group page. The page itself is red all the way down (see `festive-page` on the
+ * group route), so the header is transparent and the cards below overlap it by 3.5rem.
  */
-export function GroupHeader({ eyebrow, title, right, backHref = "/home" }: { eyebrow: string; title: string; right?: ReactNode; backHref?: string }) {
+export function GroupHeader({ eyebrow, title, right, actions, backHref = "/home" }: { eyebrow: string; title: string; right?: ReactNode; actions?: ReactNode; backHref?: string }) {
   return (
-    <header className="hero-bg relative overflow-hidden pb-20 text-white">
-      <Snowfall count={28} />
+    <header className="relative pb-20 text-white">
       <nav className="relative mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:h-[72px] sm:px-8">
         <div className="flex items-center gap-3">
           <Link href={backHref} aria-label="Back" className="flex size-9 items-center justify-center rounded-[9px] border border-white/20 bg-white/10 hover:bg-white/20">
@@ -19,6 +17,7 @@ export function GroupHeader({ eyebrow, title, right, backHref = "/home" }: { eye
           </Link>
           <Wordmark />
         </div>
+        {actions}
       </nav>
       <div className="relative mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-6 px-4 pt-3 sm:px-8 sm:pt-6">
         <div className="min-w-0">

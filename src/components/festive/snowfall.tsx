@@ -7,9 +7,10 @@ const rand = (i: number, salt: number) => {
 };
 
 /** Gently falling snow. Decorative only; hidden from assistive tech. */
-export function Snowfall({ count = 24, className = "" }: { count?: number; className?: string }) {
+/** `fixed`: cover the viewport and stay put while the page scrolls, for full-page backgrounds. */
+export function Snowfall({ count = 24, fixed = false, className = "" }: { count?: number; fixed?: boolean; className?: string }) {
   return (
-    <div aria-hidden className={`pointer-events-none absolute inset-0 overflow-hidden ${className}`}>
+    <div aria-hidden className={`pointer-events-none ${fixed ? "fixed" : "absolute"} inset-0 overflow-hidden ${className}`}>
       {Array.from({ length: count }, (_, i) => {
         const size = 2 + Math.round(rand(i, 1) * 3);
         const style = {

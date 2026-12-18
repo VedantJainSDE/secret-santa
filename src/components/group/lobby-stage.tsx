@@ -15,8 +15,9 @@ import { usePagedSearch } from "@/hooks/use-paged-search";
 import { useServerAction } from "@/hooks/use-server-action";
 import { CLOSE_AFTER_OPTIONS, DEFAULT_CLOSE_AFTER_HOURS, RULES } from "@/lib/constants";
 import { cn } from "@/lib/cn";
-import { formatMoney, timeAgo } from "@/lib/format";
+import { timeAgo } from "@/lib/format";
 import type { GroupView, MemberView } from "@/lib/group-view";
+import { BudgetCard } from "./budget-card";
 import { CopyInvite } from "./copy-invite";
 import { GroupBody } from "./group-header";
 import { OrganizerLabel } from "./organizer-label";
@@ -105,16 +106,6 @@ function MemberStatus({ member }: { member: MemberView }) {
       <span className="flex size-4 items-center justify-center rounded-full bg-red-600 text-white"><Icon name="check" size={10} strokeWidth={3} /></span>
       Verified
     </span>
-  );
-}
-
-function BudgetCard({ view }: { view: GroupView }) {
-  return (
-    <Card className="flex items-center gap-3">
-      <span className="text-slate-500"><Icon name="tag" /></span>
-      <span className="flex-1 text-[15px] text-slate-600">Budget per gift</span>
-      <span className="text-[15px] font-semibold tabular-nums">{formatMoney(view.budget, view.currency)} max</span>
-    </Card>
   );
 }
 

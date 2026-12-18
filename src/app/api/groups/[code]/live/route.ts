@@ -11,7 +11,8 @@ const COALESCE_MS = 150; // one update for a burst of changes (e.g. a draw)
 
 /**
  * GET /api/groups/CODE/live: Server-Sent Events. Sends `event: version` with the group's
- * fingerprint on connect and again whenever it changes. Holds only counts and timestamps.
+ * fingerprint on connect and again whenever it changes, and `event: deleted` (then closes) if the
+ * organizer deletes the group. Holds only counts and timestamps.
  */
 export async function GET(request: Request, ctx: RouteContext<"/api/groups/[code]/live">) {
   const code = groupCodeSchema.safeParse(decodeURIComponent((await ctx.params).code));
@@ -32,7 +33,12 @@ export async function GET(request: Request, ctx: RouteContext<"/api/groups/[code
         if (!closed) controller.enqueue(encoder.encode(chunk));
       };
       const pushVersion = async () => {
-        const version = await getGroupVersion(code.data).catch(() => null);
+        const version = await getGroupVersion(code.data).catch(() => undefined);
+        if (version === null) {
+          send("event: deleted\ndata: {}\n\n");
+          stop();
+          return;
+        }
         if (version && version !== last) {
           last = version;
           send(`event: version\ndata: ${JSON.stringify(version)}\n\n`);

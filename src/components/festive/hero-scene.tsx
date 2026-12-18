@@ -1,10 +1,13 @@
-/** Moon, rolling snow hills and pine silhouettes behind the welcome hero. */
-export function HeroScene() {
+/**
+ * Moon, rolling snow hills and pine silhouettes behind the welcome hero.
+ * `fadeOut`: the hills melt into the page below, for pages that stay red all the way down.
+ */
+export function HeroScene({ fadeOut = false }: { fadeOut?: boolean }) {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
       <div className="absolute right-[8%] top-10 size-40 rounded-full bg-white/10 blur-sm sm:size-56" />
       <div className="absolute right-[13%] top-[4.5rem] size-24 rounded-full bg-red-50/90 shadow-[0_0_60px_rgba(255,255,255,0.35)] sm:size-32" />
-      <div className="absolute inset-x-0 bottom-0 h-1/3 min-h-28">
+      <div className={`absolute inset-x-0 bottom-0 h-1/3 min-h-28 ${fadeOut ? "[mask-image:linear-gradient(to_bottom,black_35%,transparent)]" : ""}`}>
         <svg viewBox="0 0 400 120" preserveAspectRatio="none" className="absolute inset-0 size-full">
           <path d="M0 60C80 30 140 40 210 65S330 70 400 40V120H0z" fill="#7F1D1D" opacity="0.45" />
         </svg>
