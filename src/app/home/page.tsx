@@ -12,6 +12,7 @@ import { Icon, type IconName } from "@/components/ui/icon";
 import { LoaderWhileShown } from "@/components/ui/busy-overlay";
 import { Wordmark } from "@/components/wordmark";
 import { getCurrentUser } from "@/server/auth/session";
+import { readPaging } from "@/lib/paging";
 import { listMyGroups } from "@/server/groups/queries";
 
 const highlights: Array<[IconName, string]> = [
@@ -26,7 +27,7 @@ const steps: Array<[IconName, string, string]> = [
   ["gift", "Tap to unwrap", "Names are drawn fairly. Unwrap your match, ask one anonymous question, then reveal all at the party."],
 ];
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/home">) {
   return (
     <main className="pb-20">
       <RefreshOnReturn />
@@ -68,7 +69,7 @@ export default function HomePage() {
       </section>
 
       <Suspense fallback={null}>
-        <SignedInGroups />
+        <SignedInGroups searchParams={searchParams} />
       </Suspense>
 
       <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-8">
@@ -110,10 +111,10 @@ async function StartCard() {
   );
 }
 
-async function SignedInGroups() {
+async function SignedInGroups({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const user = await getCurrentUser();
   if (!user) return null;
-  return <MyGroups groups={await listMyGroups(user.id)} name={user.name} />;
+  return <MyGroups groups={await listMyGroups(user.id, readPaging(await searchParams))} name={user.name} />;
 }
 
 function StartCardSkeleton() {

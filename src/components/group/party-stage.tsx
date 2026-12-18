@@ -5,6 +5,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
+import { NoMatches, Pager, SearchBox } from "@/components/ui/paging-controls";
+import { usePagedSearch } from "@/hooks/use-paged-search";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/cn";
 import type { ChainLink, GroupView } from "@/lib/group-view";
@@ -13,6 +15,7 @@ import { GroupBody } from "./group-header";
 export function PartyStage({ view }: { view: GroupView }) {
   const chain = view.chain ?? [];
   const total = view.members.length;
+  const list = usePagedSearch(chain, (link) => `${link.giver.name} ${link.receiver.name}`);
 
   return (
     <GroupBody
@@ -28,11 +31,16 @@ export function PartyStage({ view }: { view: GroupView }) {
           />
           <div className="grid items-center gap-6 md:grid-cols-[300px_minmax(0,1fr)]">
             <Ring chain={chain} />
-            <ol className="flex flex-col gap-2">
-              {chain.map((link, i) => (
-                <ChainRow key={i} link={link} index={i} />
-              ))}
-            </ol>
+            <div className="min-w-0 space-y-3">
+              {list.showSearch && <SearchBox value={list.query} onChange={list.setQuery} placeholder="Find a Santa or giftee" label="Search who had who" />}
+              {list.total === 0 && <NoMatches query={list.query} />}
+              <ol className="flex flex-col gap-2">
+                {list.items.map((link, i) => (
+                  <ChainRow key={`${link.giver.name}-${link.receiver.name}-${i}`} link={link} index={i} />
+                ))}
+              </ol>
+              {list.showPager && <Pager page={list.page} pageCount={list.pageCount} total={list.total} onPage={list.setPage} />}
+            </div>
           </div>
         </Card>
       }

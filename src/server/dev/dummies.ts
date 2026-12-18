@@ -1,6 +1,7 @@
 import "server-only";
 import { randomBytes, randomInt } from "node:crypto";
 import { EMOJI_PALETTE, PLEASE_NO_PRESETS, RULES } from "@/lib/constants";
+import { PAGE_SIZE, pageCount } from "@/lib/paging";
 import { createSession } from "../auth/session";
 import { db } from "../db";
 import { announceGroupChange } from "../live/changes";
@@ -132,18 +133,45 @@ export async function deleteDummies() {
   return { groups: groups.count, users: users.count };
 }
 
-/** Everything the dev page lists: users and groups, newest first. */
-export async function loadDevData() {
+type Paging = { q: string; page: number };
+
+/**
+ * What the dev page lists: one page each of users and groups (newest first, searchable), plus the
+ * lobbies for the "join group" picker and how many dummies exist.
+ */
+export async function loadDevData(paging: { users: Paging; groups: Paging }) {
   assertDevTools();
+  const userWhere = paging.users.q
+    ? { OR: [{ name: { contains: paging.users.q, mode: "insensitive" as const } }, { email: { contains: paging.users.q, mode: "insensitive" as const } }] }
+    : {};
+  const groupWhere = paging.groups.q
+    ? { OR: [{ name: { contains: paging.groups.q, mode: "insensitive" as const } }, { code: { contains: paging.groups.q.toUpperCase() } }] }
+    : {};
+
+  const [userTotal, allUsers, groupTotal, allGroups, dummyCount, lobbies] = await Promise.all([
+    db.user.count({ where: userWhere }),
+    db.user.count(),
+    db.group.count({ where: groupWhere }),
+    db.group.count(),
+    db.user.count({ where: isDummy }),
+    db.group.findMany({ where: { stage: "LOBBY" }, orderBy: { createdAt: "desc" }, take: 50, select: { code: true, name: true } }),
+  ]);
+  const userPage = Math.min(paging.users.page, pageCount(userTotal));
+  const groupPage = Math.min(paging.groups.page, pageCount(groupTotal));
+
   const [users, groups] = await Promise.all([
     db.user.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 200,
+      where: userWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (userPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
       select: { id: true, name: true, email: true, emailVerifiedAt: true, _count: { select: { memberships: true } } },
     }),
     db.group.findMany({
-      orderBy: { createdAt: "desc" },
-      take: 50,
+      where: groupWhere,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip: (groupPage - 1) * PAGE_SIZE,
+      take: PAGE_SIZE,
       select: {
         id: true,
         code: true,
@@ -156,24 +184,38 @@ export async function loadDevData() {
 
   const dummy = (email: string) => email.endsWith(`@${DUMMY_DOMAIN}`);
   return {
-    users: users.map((u) => ({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      dummy: dummy(u.email),
-      verified: u.emailVerifiedAt !== null,
-      groups: u._count.memberships,
-    })),
-    groups: groups.map((g) => ({
-      id: g.id,
-      code: g.code,
-      name: g.name,
-      stage: g.stage,
-      players: g.members.length,
-      dummies: g.members.filter((m) => dummy(m.user.email)).length,
-      waitingDummies: g.members.filter((m) => dummy(m.user.email) && !m.submittedAt).length,
-      submitted: g.members.filter((m) => m.submittedAt).length,
-    })),
+    dummyCount,
+    lobbies,
+    users: {
+      total: userTotal,
+      unfilteredTotal: allUsers,
+      page: userPage,
+      pageCount: pageCount(userTotal),
+      items: users.map((u) => ({
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        dummy: dummy(u.email),
+        verified: u.emailVerifiedAt !== null,
+        groups: u._count.memberships,
+      })),
+    },
+    groups: {
+      total: groupTotal,
+      unfilteredTotal: allGroups,
+      page: groupPage,
+      pageCount: pageCount(groupTotal),
+      items: groups.map((g) => ({
+        id: g.id,
+        code: g.code,
+        name: g.name,
+        stage: g.stage,
+        players: g.members.length,
+        dummies: g.members.filter((m) => dummy(m.user.email)).length,
+        waitingDummies: g.members.filter((m) => dummy(m.user.email) && !m.submittedAt).length,
+        submitted: g.members.filter((m) => m.submittedAt).length,
+      })),
+    },
   };
 }
 

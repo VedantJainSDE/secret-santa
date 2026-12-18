@@ -42,7 +42,7 @@ export function EnterButton({ className }: { className?: string }) {
         <span className="flex size-11 items-center justify-center rounded-full bg-red-600 text-white transition group-hover:rotate-[-8deg]">
           <Icon name="music" size={20} />
         </span>
-        {entering ? "Opening the workshop…" : "Enter the workshop"}
+        {entering ? "Opening the world of Secret Santa…" : "Enter the world of Secret Santa"}
         <span
           aria-hidden
           className="pointer-events-none absolute inset-y-0 left-0 w-1/3 -skew-x-12 animate-shimmer bg-gradient-to-r from-transparent via-amber-100/80 to-transparent"

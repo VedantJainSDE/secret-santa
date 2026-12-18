@@ -4,7 +4,10 @@
 /** Music-box bell: a few decaying sine partials. */
 export function bell(ctx: AudioContext, out: AudioNode, hz: number, at: number, volume = 0.5, ring = 1.4) {
   const partials: [ratio: number, level: number][] = [[1, 1], [2, 0.42], [3, 0.16], [4.2, 0.08]];
+  // Overtones above hearing (or above what the context can play) only add aliasing and warnings.
+  const ceiling = Math.min(18000, ctx.sampleRate / 2);
   for (const [ratio, level] of partials) {
+    if (hz * ratio > ceiling) continue;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = "sine";

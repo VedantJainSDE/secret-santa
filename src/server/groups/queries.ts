@@ -3,28 +3,49 @@ import { initials } from "@/lib/format";
 import type { ChainLink, GroupSummary, GroupView, MemberView, MyMatch, MyWishes } from "@/lib/group-view";
 import { checkFeasibility, type Block } from "@/lib/matching";
 import { RULES } from "@/lib/constants";
+import { PAGE_SIZE, pageCount, type Page } from "@/lib/paging";
 import { db } from "../db";
 import type { CurrentUser } from "../auth/session";
 import { drawDueGroups } from "./commands";
 
-/** Groups the user belongs to, newest first. */
-export async function listMyGroups(userId: string): Promise<GroupSummary[]> {
+/**
+ * One page of the user's groups, newest first, optionally filtered by name or code.
+ * Count and page run in parallel; both use the GroupMember.userId index.
+ */
+export async function listMyGroups(userId: string, { q = "", page = 1 }: { q?: string; page?: number } = {}): Promise<Page<GroupSummary> & { unfilteredTotal: number }> {
+  const search = q
+    ? { group: { OR: [{ name: { contains: q, mode: "insensitive" as const } }, { code: { contains: q.toUpperCase() } }] } }
+    : {};
+  const where = { userId, ...search };
+  const [total, unfilteredTotal] = await Promise.all([
+    db.groupMember.count({ where }),
+    q ? db.groupMember.count({ where: { userId } }) : null,
+  ]);
+  const current = Math.min(page, pageCount(total));
   const rows = await db.groupMember.findMany({
-    where: { userId },
-    orderBy: { joinedAt: "desc" },
+    where,
+    orderBy: [{ joinedAt: "desc" }, { id: "desc" }],
+    skip: (current - 1) * PAGE_SIZE,
+    take: PAGE_SIZE,
     select: {
       group: {
         select: { code: true, name: true, stage: true, organizerId: true, _count: { select: { members: true } } },
       },
     },
   });
-  return rows.map(({ group }) => ({
-    code: group.code,
-    name: group.name,
-    stage: group.stage,
-    members: group._count.members,
-    isOrganizer: group.organizerId === userId,
-  }));
+  return {
+    items: rows.map(({ group }) => ({
+      code: group.code,
+      name: group.name,
+      stage: group.stage,
+      members: group._count.members,
+      isOrganizer: group.organizerId === userId,
+    })),
+    total,
+    unfilteredTotal: unfilteredTotal ?? total,
+    page: current,
+    pageCount: pageCount(total),
+  };
 }
 
 /** Only the fields a viewer may see; stage-specific data is loaded on demand. */

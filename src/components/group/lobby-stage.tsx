@@ -8,8 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
+import { NoMatches, Pager, SearchBox } from "@/components/ui/paging-controls";
 import { Spinner } from "@/components/ui/spinner";
 import { useNow } from "@/hooks/use-now";
+import { usePagedSearch } from "@/hooks/use-paged-search";
 import { useServerAction } from "@/hooks/use-server-action";
 import { CLOSE_AFTER_OPTIONS, DEFAULT_CLOSE_AFTER_HOURS, RULES } from "@/lib/constants";
 import { cn } from "@/lib/cn";
@@ -39,14 +41,17 @@ export function LobbyStage({ view }: { view: GroupView }) {
 function PlayersCard({ view }: { view: GroupView }) {
   const remove = useServerAction(removeMemberAction);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const list = usePagedSearch(view.members, (m) => m.name);
   return (
     <Card snowCap className="p-0 sm:p-0">
       <PeekingReindeer className="right-8 hidden lg:block" delay="1s" />
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <CardHeader title="Players" aside={`${view.stats.verified} of ${view.members.length} verified`} />
+        {list.showSearch && <SearchBox className="mb-4" value={list.query} onChange={list.setQuery} placeholder="Search players" label="Search players" />}
       </div>
+      {list.total === 0 && <NoMatches query={list.query} className="border-t border-slate-100" />}
       <ul className="divide-y divide-slate-100 border-t border-slate-100">
-        {view.members.map((member, i) => (
+        {list.items.map((member, i) => (
           <li key={member.id} className="flex items-center gap-3 px-4 py-3 animate-rise sm:px-5" style={{ animationDelay: `${i * 40}ms` }}>
             <Avatar initials={member.initials} tone={member.tone} />
             <div className="min-w-0 flex-1">
@@ -75,6 +80,7 @@ function PlayersCard({ view }: { view: GroupView }) {
           </li>
         ))}
       </ul>
+      {list.showPager && <Pager className="border-t border-slate-100 px-4 py-3 sm:px-5" page={list.page} pageCount={list.pageCount} total={list.total} onPage={list.setPage} />}
     </Card>
   );
 }

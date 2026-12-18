@@ -9,6 +9,8 @@ import { ConfirmDialog } from "@/components/ui/confirm";
 import { Input, Textarea } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
+import { NoMatches, Pager, SearchBox } from "@/components/ui/paging-controls";
+import { usePagedSearch } from "@/hooks/use-paged-search";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/cn";
 import { EMOJI_PALETTE, PLEASE_NO_PRESETS, RULES } from "@/lib/constants";
@@ -253,15 +255,29 @@ function PleaseNoSection({ value, onChange }: { value: string[]; onChange: (v: s
 
 function BlockSection({ view, wishes, value, onChange }: { view: GroupView; wishes: MyWishes; value: string[]; onChange: (v: string[]) => void }) {
   const others = view.members.filter((m) => !m.isMe);
+  const list = usePagedSearch(others, (m) => m.name);
   const full = value.length >= RULES.maxBlocks;
+  const chosen = others.filter((m) => value.includes(m.id));
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
 
   return (
     <section>
       <SectionHead title="Do not match me with" aside={<span className="font-semibold tabular-nums text-amber-700">{value.length} of {RULES.maxBlocks}</span>} />
       <p className="-mt-2 mb-3 text-[13px] text-slate-500">Mutual: you won&apos;t give to or receive from them. Private to you.</p>
+      {list.showSearch && (
+        <>
+          {/* Picks stay visible while searching or paging through other players. */}
+          {chosen.length > 0 && (
+            <p className="mb-2 text-[13px] text-slate-600">
+              Blocked: <span className="font-medium text-slate-900">{chosen.map((m) => m.name).join(", ")}</span>
+            </p>
+          )}
+          <SearchBox className="mb-3" value={list.query} onChange={list.setQuery} placeholder="Search players" label="Search players to block" />
+        </>
+      )}
+      {list.total === 0 && <NoMatches query={list.query} />}
       <div className="flex flex-wrap gap-2">
-        {others.map((member) => {
+        {list.items.map((member) => {
           const on = value.includes(member.id);
           const unsafe = !on && wishes.unsafeBlockIds.includes(member.id);
           return (
@@ -283,6 +299,7 @@ function BlockSection({ view, wishes, value, onChange }: { view: GroupView; wish
           );
         })}
       </div>
+      {list.showPager && <Pager className="mt-3" page={list.page} pageCount={list.pageCount} total={list.total} onPage={list.setPage} />}
       {wishes.unsafeBlockIds.length > 0 && !full && (
         <div className="mt-3">
           <Notice>Some players are greyed out: blocking them would leave no fair way to draw names.</Notice>
