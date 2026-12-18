@@ -1,0 +1,154 @@
+// Secret Santa data model.
+//
+// Conventions
+// - Emails are stored lower-cased and trimmed, so a plain unique index is enough.
+// - Secrets (OTP codes, session tokens) are stored only as SHA-256/HMAC hashes.
+// - Every foreign key used in a WHERE clause has an index; composite uniques
+//   double as indexes for their leading column.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GroupStage {
+  LOBBY // players join, organizer sets budget and close time
+  FORMS // wishlists open until formsCloseAt
+  MATCHED // names drawn, players unwrap their match
+  REVEALED // organizer revealed who had who
+}
+
+model User {
+  id              String    @id @default(cuid())
+  email           String    @unique
+  name            String
+  /// Last time the user entered a valid email code; null means never verified.
+  emailVerifiedAt DateTime?
+  createdAt       DateTime  @default(now())
+
+  sessions        Session[]
+  memberships     GroupMember[]
+  organizedGroups Group[]       @relation("GroupOrganizer")
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  email      String
+  /// HMAC-SHA256 of the 6-digit code, keyed with AUTH_SECRET.
+  codeHash   String
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  // Serves both "latest code for this email" and the per-hour rate limit.
+  @@index([email, createdAt(sort: Desc)])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  /// SHA-256 of the cookie token; the raw token never touches the database.
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Group {
+  id             String     @id @default(cuid())
+  /// Human-friendly join code, e.g. XMAS-7722.
+  code           String     @unique
+  name           String
+  /// Gift budget in whole currency units.
+  budget         Int
+  currency       String     @default("INR") @db.Char(3)
+  stage          GroupStage @default(LOBBY)
+  formsCloseAt   DateTime?
+  reminderSentAt DateTime?
+  drawnAt        DateTime?
+  revealedAt     DateTime?
+  organizerId    String
+  createdAt      DateTime   @default(now())
+
+  organizer User          @relation("GroupOrganizer", fields: [organizerId], references: [id])
+  members   GroupMember[]
+  matches   Match[]
+
+  // The cron job looks for "FORMS groups whose deadline has passed".
+  @@index([stage, formsCloseAt])
+  @@index([organizerId])
+}
+
+model GroupMember {
+  id          String    @id @default(cuid())
+  groupId     String
+  userId      String
+  riddle      String    @default("")
+  emojiClue   String[]  @default([])
+  pleaseNo    String[]  @default([])
+  /// Set when the player locks in their wishes; they can still edit until the deadline.
+  submittedAt DateTime?
+  giftReadyAt DateTime?
+  joinedAt    DateTime  @default(now())
+
+  group      Group       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  blocks     Exclusion[] @relation("Blocker")
+  blockedBy  Exclusion[] @relation("Blocked")
+  giving     Match?      @relation("Giver")
+  receiving  Match?      @relation("Receiver")
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+/// "Do not match me with": mutual, so neither person gives to the other.
+/// groupId is denormalised so the draw can load every exclusion in one indexed query.
+model Exclusion {
+  groupId          String
+  memberId         String
+  excludedMemberId String
+  createdAt        DateTime @default(now())
+
+  member         GroupMember @relation("Blocker", fields: [memberId], references: [id], onDelete: Cascade)
+  excludedMember GroupMember @relation("Blocked", fields: [excludedMemberId], references: [id], onDelete: Cascade)
+
+  @@id([memberId, excludedMemberId])
+  @@index([groupId])
+  @@index([excludedMemberId])
+}
+
+model Match {
+  id         String   @id @default(cuid())
+  groupId    String
+  giverId    String   @unique
+  receiverId String   @unique
+  createdAt  DateTime @default(now())
+
+  group    Group        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  giver    GroupMember  @relation("Giver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiver GroupMember  @relation("Receiver", fields: [receiverId], references: [id], onDelete: Cascade)
+  question AnonymousQA?
+
+  @@index([groupId])
+}
+
+/// One anonymous question per match: Santa asks, the recipient answers.
+model AnonymousQA {
+  id         String    @id @default(cuid())
+  matchId    String    @unique
+  question   String
+  askedAt    DateTime  @default(now())
+  answer     String?
+  answeredAt DateTime?
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+}

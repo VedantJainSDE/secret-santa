@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens from design/ (v2): Tailwind's red, amber and slate scales are
+ * exactly the palette (red-600 #DC2626, red-700 #B91C1C, amber-500 #F59E0B).
+ */
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --animate-fall: fall var(--fall-duration, 12s) linear infinite;
+  --animate-peek: peek 6s ease-in-out infinite;
+  --animate-wiggle: wiggle 2.4s ease-in-out infinite;
+  --animate-float: float 3.2s ease-in-out infinite;
+  --animate-fly: fly 16s linear infinite;
+  --animate-rise: rise 0.45s ease-out both;
+  --animate-spin-slow: spin 14s linear infinite;
+  --animate-shimmer: shimmer 2.8s ease-in-out infinite;
+
+  @keyframes fall {
+    from { transform: translate3d(0, -10vh, 0); }
+    to { transform: translate3d(var(--drift, 20px), 110vh, 0); }
+  }
+  @keyframes peek {
+    0%, 55%, 100% { transform: translateY(100%); }
+    65%, 90% { transform: translateY(0); }
+  }
+  @keyframes wiggle {
+    0%, 70%, 100% { transform: rotate(0); }
+    76% { transform: rotate(-4deg); }
+    82% { transform: rotate(4deg); }
+    88% { transform: rotate(-2deg); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-6px); }
+  }
+  @keyframes fly {
+    from { transform: translateX(-260px); }
+    to { transform: translateX(calc(100vw + 260px)); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes shimmer {
+    0% { transform: translateX(-120%); }
+    60%, 100% { transform: translateX(220%); }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-slate-50);
+    color: var(--color-slate-900);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-amber-500);
+    outline-offset: 2px;
+  }
+  ::placeholder {
+    color: var(--color-slate-400);
+  }
+}
+
+@layer components {
+  /* The red hero used at the top of every screen. */
+  .hero-bg {
+    background: radial-gradient(120% 90% at 72% 18%, #d92b2b 0%, #b91c1c 46%, #8c1616 100%);
+  }
+  .card {
+    position: relative;
+    border-radius: 1rem;
+    border: 1px solid var(--color-slate-200);
+    background: white;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 8px 24px -12px rgb(15 23 42 / 0.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

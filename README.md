@@ -27,17 +27,6 @@ With `MAIL_PROVIDER="console"` (the default), emails, including sign-in codes, a
 | `npm run db:deploy` | Apply migrations in production |
 | `npm run db:studio` | Browse the database |
 
-## Share with friends (ngrok)
-
-ngrok gives your machine a public HTTPS address, so friends anywhere can play while it runs on your computer.
-
-1. Sign up at [ngrok.com](https://ngrok.com) (free), then connect the CLI once: `ngrok config add-authtoken <your token>`.
-2. Claim your free static domain at *Domains* in the ngrok dashboard, e.g. `jolly-elf.ngrok-free.app`.
-3. In `.env`, set `NGROK_DOMAIN="jolly-elf.ngrok-free.app"` and `APP_URL="https://jolly-elf.ngrok-free.app"`, and set up email (below) so friends receive their codes.
-4. Run `npm run share` and send friends the link. Keep the computer awake and Postgres running while you play.
-
-On the free plan, ngrok shows a one-time "You are about to visit" page; friends click **Visit Site**.
-
 ## Email
 
 Delivery goes through a small provider interface (`src/server/mail`), chosen by `MAIL_PROVIDER`:
@@ -91,5 +80,5 @@ src/
   hooks/                client hooks (server action runner, shared clock)
   lib/                  shared and pure: draw algorithm, validation, types, constants
   server/               server only: env, db, auth, mail, group commands and queries
-design/                 design canvas files, generators and exported PNGs
+design/                 exported design images (mobile, web, app flow)
 ```
