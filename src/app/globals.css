@@ -18,6 +18,7 @@
   --animate-shimmer: shimmer 2.8s ease-in-out infinite;
   --animate-twinkle: twinkle 2.6s ease-in-out infinite;
   --animate-glow: glow 4s ease-in-out infinite;
+  --animate-fade-in: fade-in 0.2s ease-out 0.1s both;
 
   @keyframes fall {
     from { transform: translate3d(0, -10vh, 0); }
@@ -43,6 +44,9 @@
   }
   @keyframes rise {
     from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
   }
   @keyframes twinkle {
     0%, 100% { opacity: 0.25; transform: scale(0.7); }

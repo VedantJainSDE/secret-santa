@@ -3,6 +3,8 @@ import { z } from "zod";
 
 const schema = z.object({
   DATABASE_URL: z.string().min(1),
+  /** Direct (non-pooled) connection for live updates. Optional: derived from a Neon pooled URL. */
+  DATABASE_URL_UNPOOLED: z.string().min(1).optional(),
   APP_URL: z.url().default("http://localhost:3000"),
   AUTH_SECRET: z.string().min(32, "AUTH_SECRET must be at least 32 characters"),
   CRON_SECRET: z.string().min(16).optional(),

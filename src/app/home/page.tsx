@@ -5,9 +5,11 @@ import { Sleigh } from "@/components/festive/sleigh";
 import { Snowfall } from "@/components/festive/snowfall";
 import { SnowCap } from "@/components/festive/snow-cap";
 import { MyGroups } from "@/components/home/my-groups";
+import { RefreshOnReturn } from "@/components/home/refresh-on-return";
 import { SignInForm } from "@/components/home/sign-in-card";
 import { StartPanel } from "@/components/home/start-panel";
 import { Icon, type IconName } from "@/components/ui/icon";
+import { LoaderWhileShown } from "@/components/ui/busy-overlay";
 import { Wordmark } from "@/components/wordmark";
 import { getCurrentUser } from "@/server/auth/session";
 import { listMyGroups } from "@/server/groups/queries";
@@ -27,6 +29,7 @@ const steps: Array<[IconName, string, string]> = [
 export default function HomePage() {
   return (
     <main className="pb-20">
+      <RefreshOnReturn />
       <section className="hero-bg relative overflow-hidden text-white">
         <Snowfall count={40} />
         <HeroScene />
@@ -56,7 +59,7 @@ export default function HomePage() {
             <div className="card p-6 text-slate-900">
               <SnowCap />
               <PeekingReindeer className="right-6" delay="1s" />
-              <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-slate-100" />}>
+              <Suspense fallback={<StartCardSkeleton />}>
                 <StartCard />
               </Suspense>
             </div>
@@ -111,4 +114,13 @@ async function SignedInGroups() {
   const user = await getCurrentUser();
   if (!user) return null;
   return <MyGroups groups={await listMyGroups(user.id)} name={user.name} />;
+}
+
+function StartCardSkeleton() {
+  return (
+    <>
+      <LoaderWhileShown />
+      <div className="h-72 animate-pulse rounded-xl bg-slate-100" />
+    </>
+  );
 }

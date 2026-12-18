@@ -5,6 +5,7 @@ import { checkFeasibility, draw, relaxBlocks, type Block } from "@/lib/matching"
 import type { WishesData } from "@/lib/validation";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "../db";
+import { announceGroupChange } from "../live/changes";
 import { assertUser, UserError } from "../errors";
 import { sendMany } from "../mail";
 import { answerEmail, formsOpenEmail, matchReadyEmail, questionEmail, reminderEmail, revealedEmail } from "../mail/templates";
@@ -78,11 +79,15 @@ export async function joinGroup(userId: string, code: string) {
     where: { groupId_userId: { groupId: group.id, userId } },
     select: { id: true },
   });
-  if (existing) return { code };
+  if (existing) {
+    await announceGroupChange(group.id); // they may have just verified
+    return { code };
+  }
 
   assertUser(group.stage === "LOBBY", "This group has already started, so it's closed to new players.");
   assertUser(group._count.members < RULES.maxPlayers, `Groups are limited to ${RULES.maxPlayers} players.`);
   await db.groupMember.create({ data: { groupId: group.id, userId } });
+  await announceGroupChange(group.id);
   return { code };
 }
 
@@ -90,6 +95,7 @@ export async function updateBudget(userId: string, groupId: string, budget: numb
   const group = await requireOrganizer(userId, groupId);
   assertUser(group.stage === "LOBBY" || group.stage === "FORMS", "The budget is locked once names are drawn.");
   await db.group.update({ where: { id: groupId }, data: { budget } });
+  await announceGroupChange(groupId);
 }
 
 export async function removeMember(userId: string, groupId: string, memberId: string) {
@@ -99,6 +105,7 @@ export async function removeMember(userId: string, groupId: string, memberId: st
   assertUser(member, "Player not found.");
   assertUser(member.userId !== userId, "You can't remove yourself as organizer.");
   await db.groupMember.delete({ where: { id: memberId } });
+  await announceGroupChange(groupId);
 }
 
 /**
@@ -117,6 +124,7 @@ export async function releaseForms(userId: string, groupId: string, closeAfterHo
     db.groupMember.deleteMany({ where: { groupId, user: { emailVerifiedAt: null } } }),
     db.group.update({ where: { id: groupId }, data: { stage: "FORMS", formsCloseAt } }),
   ]);
+  await announceGroupChange(groupId);
 
   notifyLater(async () =>
     (await membersToNotify(groupId)).map(({ user }) =>
@@ -163,6 +171,7 @@ export async function saveWishes(userId: string, input: WishesData) {
       data: blockIds.map((excludedMemberId) => ({ groupId: input.groupId, memberId: me.id, excludedMemberId })),
     }),
   ]);
+  await announceGroupChange(input.groupId);
 }
 
 // ─── Draw ───────────────────────────────────────────────────────────────────
@@ -213,6 +222,7 @@ export async function runDraw(groupId: string, { relax }: { relax: boolean }): P
       return { ok: true as const, droppedBlocks };
     });
 
+    await announceGroupChange(groupId);
     const group = await db.group.findUniqueOrThrow({ where: { id: groupId }, select: { name: true, code: true } });
     notifyLater(async () => (await membersToNotify(groupId)).map(({ user }) => matchReadyEmail(user, group)));
     return outcome;
@@ -262,6 +272,7 @@ export async function setGiftReady(userId: string, groupId: string, ready: boole
   const me = await requireMember(userId, groupId);
   assertUser(me.group.stage === "MATCHED", "Gifts can be marked ready after the draw.");
   await db.groupMember.update({ where: { id: me.id }, data: { giftReadyAt: ready ? new Date() : null } });
+  await announceGroupChange(groupId);
 }
 
 export async function askQuestion(userId: string, groupId: string, text: string) {
@@ -273,6 +284,7 @@ export async function askQuestion(userId: string, groupId: string, text: string)
     if (isUniqueViolation(error)) throw new UserError("You've already asked your one question.");
     throw error;
   }
+  await announceGroupChange(groupId);
   notifyLater(async () => {
     const receiver = await db.groupMember.findUniqueOrThrow({
       where: { id: match.receiverId },
@@ -290,6 +302,7 @@ export async function answerQuestion(userId: string, groupId: string, text: stri
   assertUser(!match.question.answer, "You've already replied.");
 
   await db.anonymousQA.update({ where: { id: match.question.id }, data: { answer: text, answeredAt: new Date() } });
+  await announceGroupChange(groupId);
   notifyLater(async () => {
     const giver = await db.groupMember.findUniqueOrThrow({
       where: { id: match.giverId },
@@ -303,6 +316,7 @@ export async function revealAll(userId: string, groupId: string) {
   const group = await requireOrganizer(userId, groupId);
   assertUser(group.stage === "MATCHED", "Draw names before revealing.");
   await db.group.update({ where: { id: groupId }, data: { stage: "REVEALED", revealedAt: new Date() } });
+  await announceGroupChange(groupId);
   notifyLater(async () => (await membersToNotify(groupId)).map(({ user }) => revealedEmail(user, group)));
 }
 

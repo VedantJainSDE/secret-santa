@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useTransition } from "react";
 import { Icon } from "@/components/ui/icon";
+import { useBusy } from "@/hooks/use-busy";
 import { cn } from "@/lib/cn";
 import { playSound, turnSoundOff, turnSoundOn } from "@/lib/sound/player";
 
@@ -11,10 +12,14 @@ import { playSound, turnSoundOff, turnSoundOn } from "@/lib/sound/player";
  * The entry page's one button. The tap is the user gesture browsers require before audio,
  * so it turns the music on, rings a welcome jingle and opens the app. The root layout stays
  * mounted across the navigation, so the music keeps playing.
+ *
+ * "Entering" is the navigation's own pending state rather than a flag we set, so it clears once
+ * /home has loaded, and the button is fresh again when the user comes back to this page.
  */
 export function EnterButton({ className }: { className?: string }) {
   const router = useRouter();
-  const [entering, setEntering] = useState(false);
+  const [entering, startEntering] = useTransition();
+  useBusy(entering);
 
   useEffect(() => {
     router.prefetch("/home");
@@ -23,8 +28,7 @@ export function EnterButton({ className }: { className?: string }) {
   function enter() {
     turnSoundOn();
     playSound("join");
-    setEntering(true);
-    router.push("/home");
+    startEntering(() => router.push("/home"));
   }
 
   return (

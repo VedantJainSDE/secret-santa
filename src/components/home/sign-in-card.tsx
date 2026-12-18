@@ -5,6 +5,7 @@ import { requestCodeAction, verifyCodeAction } from "@/app/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
+import { Spinner } from "@/components/ui/spinner";
 import { useServerAction } from "@/hooks/use-server-action";
 import { OTP } from "@/lib/constants";
 
@@ -76,8 +77,9 @@ export function SignInForm({ groupCode, submitLabel = "Email me a code" }: { gro
           {cooldown > 0 ? (
             <>Didn&apos;t get it? Resend in <span className="font-mono text-slate-900">0:{String(cooldown).padStart(2, "0")}</span></>
           ) : (
-            <button type="button" className="font-medium text-red-700 hover:underline" onClick={sendCode} disabled={request.pending}>
-              Resend code
+            <button type="button" className="inline-flex items-center gap-1.5 font-medium text-red-700 hover:underline disabled:cursor-wait" onClick={sendCode} disabled={request.pending}>
+              {request.pending && <Spinner className="size-3.5" />}
+              {request.pending ? "Sending…" : "Resend code"}
             </button>
           )}
         </p>

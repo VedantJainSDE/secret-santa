@@ -10,6 +10,7 @@ import { Card, CardHeader, Eyebrow } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm";
 import { Textarea } from "@/components/ui/field";
 import { Icon } from "@/components/ui/icon";
+import { Spinner } from "@/components/ui/spinner";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/cn";
 import { RULES } from "@/lib/constants";
@@ -122,11 +123,11 @@ function MatchDetails({ view, match }: { view: GroupView; match: MyMatch }) {
           disabled={ready.pending}
           onClick={() => ready.run({ groupId: view.id, ready: !match.giftReady })}
           className={cn(
-            "flex h-11 items-center justify-center gap-2 rounded-[10px] border text-sm font-semibold transition",
+            "flex h-11 items-center justify-center gap-2 rounded-[10px] border text-sm font-semibold transition disabled:cursor-wait",
             match.giftReady ? "border-red-700 bg-red-600 text-white" : "border-dashed border-red-300 text-red-700 hover:bg-red-50",
           )}
         >
-          <Icon name="squareCheck" size={16} /> {match.giftReady ? "Gift ready" : "Mark gift ready"}
+          {ready.pending ? <Spinner /> : <Icon name="squareCheck" size={16} />} {match.giftReady ? "Gift ready" : "Mark gift ready"}
         </button>
       </div>
     </div>

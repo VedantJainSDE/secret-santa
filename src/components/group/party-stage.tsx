@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { startNewRoundAction } from "@/app/actions/group";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -121,8 +120,7 @@ function Stat({ value, label }: { value: string; label: string }) {
 }
 
 function ThanksCard({ view }: { view: GroupView }) {
-  const router = useRouter();
-  const newRound = useServerAction(startNewRoundAction);
+  const newRound = useServerAction(startNewRoundAction, { navigateTo: ({ code }) => `/group/${code}` });
   return (
     <Card>
       <h3 className="text-[15px] font-semibold">Thanks for playing{view.viewer.name ? `, ${view.viewer.name.split(" ")[0]}` : ""}</h3>
@@ -136,10 +134,7 @@ function ThanksCard({ view }: { view: GroupView }) {
           className="mt-4"
           icon={<Icon name="repeat" />}
           loading={newRound.pending}
-          onClick={async () => {
-            const result = await newRound.run({ groupId: view.id });
-            if (result.ok) router.push(`/group/${result.data.code}`);
-          }}
+          onClick={() => newRound.run({ groupId: view.id })}
         >
           Start a new round
         </Button>

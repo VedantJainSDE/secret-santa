@@ -3,6 +3,7 @@ import { randomBytes, randomInt } from "node:crypto";
 import { EMOJI_PALETTE, PLEASE_NO_PRESETS, RULES } from "@/lib/constants";
 import { createSession } from "../auth/session";
 import { db } from "../db";
+import { announceGroupChange } from "../live/changes";
 import { assertUser, UserError } from "../errors";
 
 // Local testing helpers behind /dev. Everything here refuses to run outside `next dev`,
@@ -77,7 +78,10 @@ export async function createDummies(count: number, groupCode?: string) {
       }),
     ),
   );
-  if (groupId) await db.groupMember.createMany({ data: users.map((u) => ({ groupId: groupId, userId: u.id })) });
+  if (groupId) {
+    await db.groupMember.createMany({ data: users.map((u) => ({ groupId: groupId, userId: u.id })) });
+    await announceGroupChange(groupId);
+  }
   return users.length;
 }
 
@@ -105,6 +109,7 @@ export async function fillDummyWishes(groupId: string) {
       }),
     ),
   );
+  if (pending.length) await announceGroupChange(groupId);
   return pending.length;
 }
 

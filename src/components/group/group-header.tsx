@@ -8,7 +8,7 @@ import { Wordmark } from "@/components/wordmark";
  * Red hero for the group page. Content below overlaps it by 3.5rem,
  * so the first card appears to sit in the snow.
  */
-export function GroupHeader({ eyebrow, title, right, backHref = "/" }: { eyebrow: string; title: string; right?: ReactNode; backHref?: string }) {
+export function GroupHeader({ eyebrow, title, right, backHref = "/home" }: { eyebrow: string; title: string; right?: ReactNode; backHref?: string }) {
   return (
     <header className="hero-bg relative overflow-hidden pb-20 text-white">
       <Snowfall count={28} />

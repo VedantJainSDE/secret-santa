@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createGroupAction, joinGroupAction } from "@/app/actions/group";
 import { Button } from "@/components/ui/button";
@@ -9,25 +8,19 @@ import { Icon } from "@/components/ui/icon";
 import { Modal } from "@/components/ui/modal";
 import { useServerAction } from "@/hooks/use-server-action";
 
+const toGroup = ({ code }: { code: string }) => `/group/${code}`;
+
 /** Signed-in home card: create a group, or join one with a code. */
 export function StartPanel() {
-  const router = useRouter();
   const [creating, setCreating] = useState(false);
   const [code, setCode] = useState("");
   const [name, setName] = useState("");
   const [budget, setBudget] = useState("500");
-  const create = useServerAction(createGroupAction, { sound: "join" });
-  const join = useServerAction(joinGroupAction, { sound: "join" });
+  const create = useServerAction(createGroupAction, { sound: "join", navigateTo: toGroup });
+  const join = useServerAction(joinGroupAction, { sound: "join", navigateTo: toGroup });
 
-  async function onCreate() {
-    const result = await create.run({ name, budget });
-    if (result.ok) router.push(`/group/${result.data.code}`);
-  }
-
-  async function onJoin() {
-    const result = await join.run({ code });
-    if (result.ok) router.push(`/group/${result.data.code}`);
-  }
+  const onCreate = () => create.run({ name, budget });
+  const onJoin = () => join.run({ code });
 
   return (
     <>

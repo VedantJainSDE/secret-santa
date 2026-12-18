@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useNow } from "@/hooks/use-now";
 import { playSound } from "@/lib/sound/player";
@@ -13,16 +14,19 @@ function parts(s: number) {
   ];
 }
 
-/** Ticks through the last 10 seconds and chimes at zero, but only when watched live (not on a late page load). */
+/** Ticks through the last 10 seconds, then chimes and reloads at zero, but only when watched live (not on a late page load). */
 function useFinalTicks(secondsLeft: number | null) {
+  const router = useRouter();
   const previous = useRef<number | null>(null);
   useEffect(() => {
     const before = previous.current;
     previous.current = secondsLeft;
     if (secondsLeft === null || before === null || before === secondsLeft) return;
-    if (secondsLeft === 0 && before > 0) playSound("timeUp");
-    else if (secondsLeft > 0 && secondsLeft <= 10) playSound(secondsLeft <= 3 ? "tickFinal" : "tick");
-  }, [secondsLeft]);
+    if (secondsLeft === 0 && before > 0) {
+      playSound("timeUp");
+      router.refresh(); // loading the page past the deadline draws names
+    } else if (secondsLeft > 0 && secondsLeft <= 10) playSound(secondsLeft <= 3 ? "tickFinal" : "tick");
+  }, [secondsLeft, router]);
 }
 
 /** Live countdown to the wishlist deadline. Shows placeholders during server render. */

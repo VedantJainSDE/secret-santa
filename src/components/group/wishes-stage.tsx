@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { drawNamesAction, saveWishesAction } from "@/app/actions/group";
 import { Avatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -12,12 +12,12 @@ import { Notice } from "@/components/ui/notice";
 import { useServerAction } from "@/hooks/use-server-action";
 import { cn } from "@/lib/cn";
 import { EMOJI_PALETTE, PLEASE_NO_PRESETS, RULES } from "@/lib/constants";
+import { findEmojis } from "@/lib/emoji";
 import type { GroupView, MyWishes } from "@/lib/group-view";
 import { playSound } from "@/lib/sound/player";
 import { GroupBody } from "./group-header";
 import { OrganizerLabel } from "./organizer-label";
 
-type Emoji = (typeof EMOJI_PALETTE)[number];
 
 export function WishesStage({ view }: { view: GroupView }) {
   const wishes = view.wishes!;
@@ -51,7 +51,7 @@ export function WishesStage({ view }: { view: GroupView }) {
               loading={save.pending}
               className="sm:min-w-56"
               onClick={() =>
-                save.run({ groupId: view.id, riddle, emojiClue: emojiClue as Emoji[], pleaseNo, blockedMemberIds: blocked, lock: true })
+                save.run({ groupId: view.id, riddle, emojiClue, pleaseNo, blockedMemberIds: blocked, lock: true })
               }
             >
               {wishes.submitted ? "Update my wishes" : "Lock in my wishes"}
@@ -95,6 +95,11 @@ function RiddleSection({ value, onChange }: { value: string; onChange: (v: strin
 
 function EmojiSection({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const [slot, setSlot] = useState(Math.min(value.length, RULES.emojiClueLength - 1));
+  const [custom, setCustom] = useState("");
+  const [customError, setCustomError] = useState(false);
+  const pause = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Emojis already in the clue that aren't in the palette stay one tap away.
+  const extras = value.filter((e) => !(EMOJI_PALETTE as readonly string[]).includes(e));
 
   function pick(emoji: string) {
     const next = [...value];
@@ -103,9 +108,53 @@ function EmojiSection({ value, onChange }: { value: string[]; onChange: (v: stri
     setSlot((s) => Math.min(s + 1, RULES.emojiClueLength - 1));
   }
 
+  function clearSlot() {
+    onChange(value.filter((_, i) => i !== slot));
+    setSlot((s) => Math.min(s, Math.max(0, value.length - 2)));
+  }
+
+  // Typing or pasting fills the selected slot and then the next ones, one emoji each. We wait for a
+  // short pause (or Enter) so multi-part emojis like 👩‍💻 or flags arrive whole before we read them.
+  function onCustomChange(text: string) {
+    setCustom(text);
+    setCustomError(false);
+    clearTimeout(pause.current);
+    if (text.trim()) pause.current = setTimeout(() => addCustom(text), 400);
+  }
+
+  function addCustom(text: string) {
+    clearTimeout(pause.current);
+    const emojis = findEmojis(text);
+    if (emojis.length === 0) {
+      setCustomError(text.trim().length > 0);
+      return;
+    }
+    const next = [...value];
+    let at = slot;
+    for (const emoji of emojis.slice(0, RULES.emojiClueLength)) {
+      next[at] = emoji;
+      at = Math.min(at + 1, RULES.emojiClueLength - 1);
+    }
+    onChange(next.filter(Boolean).slice(0, RULES.emojiClueLength));
+    setSlot(at);
+    setCustom("");
+    setCustomError(false);
+  }
+
   return (
     <section>
-      <SectionHead title="Three-emoji clue" aside="Pick a slot, then an emoji" />
+      <SectionHead
+        title="Three-emoji clue"
+        aside={
+          value[slot] ? (
+            <button type="button" onClick={clearSlot} className="font-medium text-red-700 hover:underline">
+              Clear slot {slot + 1}
+            </button>
+          ) : (
+            "Pick a slot, then an emoji"
+          )
+        }
+      />
       <div className="mb-3 flex gap-2">
         {Array.from({ length: RULES.emojiClueLength }, (_, i) => (
           <button
@@ -123,11 +172,37 @@ function EmojiSection({ value, onChange }: { value: string[]; onChange: (v: stri
         ))}
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {EMOJI_PALETTE.map((emoji) => (
-          <button key={emoji} onClick={() => pick(emoji)} className="flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-xl hover:border-slate-300 hover:bg-slate-50">
+        {[...EMOJI_PALETTE, ...extras].map((emoji) => (
+          <button key={emoji} type="button" onClick={() => pick(emoji)} className="flex size-10 items-center justify-center rounded-lg border border-slate-200 bg-white text-xl hover:border-slate-300 hover:bg-slate-50">
             {emoji}
           </button>
         ))}
+      </div>
+      <div className="mt-3">
+        <label htmlFor="custom-emoji" className="sr-only">
+          Add your own emoji
+        </label>
+        <Input
+          id="custom-emoji"
+          value={custom}
+          onChange={(e) => onCustomChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addCustom(custom);
+            }
+          }}
+          placeholder="Or type or paste any emoji 🦄"
+          autoComplete="off"
+          aria-invalid={customError || undefined}
+          aria-describedby={customError ? "custom-emoji-error" : undefined}
+          className="text-lg"
+        />
+        {customError && (
+          <p id="custom-emoji-error" className="mt-1.5 text-[13px] text-red-700">
+            That isn&apos;t an emoji. Use your keyboard&apos;s emoji picker (🌐 or 😀 key on phones, Win + . or Ctrl + Cmd + Space on computers).
+          </p>
+        )}
       </div>
     </section>
   );

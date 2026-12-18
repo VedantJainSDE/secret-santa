@@ -211,3 +211,27 @@ async function loadChain(groupId: string, members: MemberView[]): Promise<ChainL
   for (const m of matches) walk(m.giverId);
   return ordered;
 }
+
+/**
+ * A cheap fingerprint of everything other players can change in a group: stage, budget, deadline
+ * (including whether it has passed), who has joined, verified, submitted or marked their gift ready,
+ * and questions asked or answered. The group page polls it and refreshes only when it changes.
+ * One round trip, one pass over the group's members and matches.
+ */
+export async function getGroupVersion(code: string): Promise<string | null> {
+  const rows = await db.$queryRaw<{ version: string }[]>`
+    select concat_ws('|',
+      g.stage, g.budget, g.name, g."formsCloseAt", g."formsCloseAt" <= now(),
+      (select concat_ws(',', count(*), count(u."emailVerifiedAt"), count(m."submittedAt"), count(m."giftReadyAt"), max(m."joinedAt"))
+         from "GroupMember" m join "User" u on u.id = m."userId" where m."groupId" = g.id),
+      (select concat_ws(',', count(q.id), count(q.answer))
+         from "Match" x left join "AnonymousQA" q on q."matchId" = x.id where x."groupId" = g.id)
+    ) as version
+    from "Group" g where g.code = ${code}`;
+  return rows[0]?.version ?? null;
+}
+
+export async function getGroupIdByCode(code: string) {
+  const group = await db.group.findUnique({ where: { code }, select: { id: true } });
+  return group?.id ?? null;
+}

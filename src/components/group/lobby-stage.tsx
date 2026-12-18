@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Icon } from "@/components/ui/icon";
 import { Notice } from "@/components/ui/notice";
+import { Spinner } from "@/components/ui/spinner";
 import { useNow } from "@/hooks/use-now";
 import { useServerAction } from "@/hooks/use-server-action";
 import { CLOSE_AFTER_OPTIONS, DEFAULT_CLOSE_AFTER_HOURS, RULES } from "@/lib/constants";
@@ -37,6 +38,7 @@ export function LobbyStage({ view }: { view: GroupView }) {
 
 function PlayersCard({ view }: { view: GroupView }) {
   const remove = useServerAction(removeMemberAction);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   return (
     <Card snowCap className="p-0 sm:p-0">
       <PeekingReindeer className="right-8 hidden lg:block" delay="1s" />
@@ -61,10 +63,13 @@ function PlayersCard({ view }: { view: GroupView }) {
               <button
                 aria-label={`Remove ${member.name}`}
                 disabled={remove.pending}
-                onClick={() => remove.run({ groupId: view.id, memberId: member.id })}
-                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                onClick={() => {
+                  setRemovingId(member.id);
+                  void remove.run({ groupId: view.id, memberId: member.id });
+                }}
+                className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:cursor-wait"
               >
-                <Icon name="x" size={16} />
+                {remove.pending && removingId === member.id ? <Spinner /> : <Icon name="x" size={16} />}
               </button>
             )}
           </li>

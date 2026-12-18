@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { EMOJI_PALETTE, OTP, RULES } from "./constants";
+import { isEmoji } from "./emoji";
+import { OTP, RULES } from "./constants";
 
 const trimmed = (max: number) => z.string().trim().max(max);
 
@@ -44,7 +45,7 @@ export const wishesSchema = z.object({
   groupId: z.string().min(1),
   riddle: trimmed(RULES.riddleMaxLength),
   emojiClue: z
-    .array(z.enum(EMOJI_PALETTE))
+    .array(z.string().refine(isEmoji, "Each clue slot takes one emoji"))
     .max(RULES.emojiClueLength),
   pleaseNo: z
     .array(trimmed(RULES.pleaseNoMaxLength).min(1))
