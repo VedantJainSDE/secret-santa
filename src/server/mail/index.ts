@@ -20,9 +20,21 @@ function selectProvider(): MailProvider {
 
 const provider = selectProvider();
 
+// Reserved test domains (RFC 2606 / 6761) can never receive mail. With a real provider, skip them so
+// local dummy players don't use up the daily quota or hurt the sender's reputation with bounces.
+const RESERVED = /@(?:[^@]+\.)?(?:test|example|invalid|localhost)$|@example\.(?:com|net|org)$/i;
+
+async function deliver(message: MailMessage) {
+  if (env.MAIL_PROVIDER !== "console" && RESERVED.test(message.to.email)) {
+    console.info(`[mail] skipped test address ${message.to.email}`);
+    return;
+  }
+  await provider.send(message);
+}
+
 /** Send one email. Throws if the provider rejects it (use for OTP codes). */
 export async function sendMail(message: MailMessage) {
-  await provider.send(message);
+  await deliver(message);
 }
 
 /**
@@ -34,7 +46,7 @@ export async function sendMany(messages: MailMessage[], concurrency = 5) {
   const worker = async () => {
     for (let message = queue.shift(); message; message = queue.shift()) {
       try {
-        await provider.send(message);
+        await deliver(message);
       } catch (error) {
         console.error(`Email to ${message.to.email} failed:`, error);
       }

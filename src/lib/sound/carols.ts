@@ -2,6 +2,8 @@
 // Notation is described in ./notes.ts. Each melody and its bass must last the same number of beats.
 
 export type Carol = {
+  /** Stable id, saved as the listener's choice. */
+  id: string;
   title: string;
   /** Seconds per beat. */
   beat: number;
@@ -13,6 +15,7 @@ export type Carol = {
 
 export const CAROLS: Carol[] = [
   {
+    id: "jingle-bells",
     title: "Jingle Bells",
     beat: 0.34,
     melody: `
@@ -28,6 +31,7 @@ export const CAROLS: Carol[] = [
     bellsOn: { every: 4, offsets: [1, 3] },
   },
   {
+    id: "deck-the-halls",
     title: "Deck the Halls",
     beat: 0.4,
     melody: `
@@ -42,6 +46,7 @@ export const CAROLS: Carol[] = [
       C3:2 G2:2 | C3:2 G2:2 | F2:2 C3:2 | G2:2 C3:2`,
   },
   {
+    id: "we-wish-you",
     title: "We Wish You a Merry Christmas",
     beat: 0.38,
     melody: `
@@ -56,5 +61,24 @@ export const CAROLS: Carol[] = [
       B2:3 | C3:3 | C3:1 D3:2 | G2:3 |
       G2:3 | D3:3 | C3:3 | D3:3 |
       G2:3 | D3:3 | C3:1 D3:2 | G2:3`,
+  },
+  {
+    id: "silent-night",
+    title: "Silent Night",
+    beat: 0.42,
+    melody: `
+      G5:1.5 A5:0.5 G5:1 | E5:3 | G5:1.5 A5:0.5 G5:1 | E5:3 |
+      D6:2 D6:1 | B5:3 | C6:2 C6:1 | G5:3 |
+      A5:2 A5:1 | C6:1.5 B5:0.5 A5:1 | G5:1.5 A5:0.5 G5:1 | E5:3 |
+      A5:2 A5:1 | C6:1.5 B5:0.5 A5:1 | G5:1.5 A5:0.5 G5:1 | E5:3 |
+      D6:2 D6:1 | F6:1.5 D6:0.5 B5:1 | C6:3 | E6:3 |
+      C6:1 G5:1 E5:1 | G5:1.5 F5:0.5 D5:1 | C5:3`,
+    bass: `
+      C3:3 | C3:3 | C3:3 | C3:3 |
+      G2:3 | G2:3 | C3:3 | C3:3 |
+      F2:3 | F2:3 | C3:3 | C3:3 |
+      F2:3 | F2:3 | C3:3 | C3:3 |
+      G2:3 | G2:3 | C3:3 | C3:3 |
+      C3:3 | G2:3 | C3:3`,
   },
 ];

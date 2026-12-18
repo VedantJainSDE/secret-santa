@@ -1,8 +1,9 @@
 // The app's one sound player: background carols plus action effects, all synthesized in the browser.
 //
-// Browsers only allow audio after a user gesture, so nothing is created until unlockSound() or
-// toggleSound() runs inside one. After that the carols loop, pausing while the tab is hidden.
-// Turning sound off suspends the whole AudioContext and is remembered in localStorage.
+// Browsers only allow audio after a user gesture, so nothing is created until a gesture calls
+// unlockSound(), turnSoundOn(), toggleSound() or chooseTrack(). After that the chosen carol (or a
+// shuffled mix of all of them) loops, pausing while the tab is hidden. The on/off choice and the
+// track are remembered in localStorage.
 
 import { CAROLS, type Carol } from "./carols";
 import { EFFECTS, type SoundEffect } from "./effects";
@@ -10,9 +11,18 @@ import { lineLength, parseLine } from "./notes";
 import { bass, bell, jingle } from "./synth";
 
 export type { SoundEffect };
-export type SoundState = { enabled: boolean; ready: boolean };
+/** "mix" shuffles every carol; otherwise a carol id that repeats. */
+export type TrackId = "mix" | Carol["id"];
+export type SoundState = {
+  enabled: boolean;
+  /** True once the browser has let audio start. */
+  ready: boolean;
+  track: TrackId;
+  /** Title of the carol currently playing, once music has started. */
+  nowPlaying: string | null;
+};
 
-const STORAGE_KEY = "ss-sound";
+const KEYS = { enabled: "ss-sound", track: "ss-track" };
 const MUSIC_LEVEL = 0.16;
 const EFFECTS_LEVEL = 0.6;
 const DUCKED = 0.35; // music level while an effect plays, relative to MUSIC_LEVEL
@@ -22,16 +32,32 @@ const PAUSE_BETWEEN_CAROLS = 1.6; // seconds
 
 // ---------- State, readable from React via useSyncExternalStore ----------
 
-const SERVER_STATE: SoundState = { enabled: true, ready: false };
-let state: SoundState = { enabled: readPreference(), ready: false };
+const SERVER_STATE: SoundState = { enabled: true, ready: false, track: "mix", nowPlaying: null };
+const isTrack = (value: string | null): value is TrackId => value === "mix" || CAROLS.some((c) => c.id === value);
+
+let state: SoundState =
+  typeof window === "undefined"
+    ? SERVER_STATE
+    : { ...SERVER_STATE, enabled: load(KEYS.enabled) !== "off", track: validTrack(load(KEYS.track)) };
 const listeners = new Set<() => void>();
 
-function readPreference() {
-  if (typeof window === "undefined") return true;
+function validTrack(value: string | null): TrackId {
+  return isTrack(value) ? value : "mix";
+}
+
+function load(key: string) {
   try {
-    return localStorage.getItem(STORAGE_KEY) !== "off";
+    return localStorage.getItem(key);
   } catch {
-    return true;
+    return null;
+  }
+}
+
+function save(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Private mode or storage disabled: the choice just won't be remembered.
   }
 }
 
@@ -49,7 +75,8 @@ export const getServerSoundState = () => SERVER_STATE;
 
 // ---------- Audio graph ----------
 
-type Audio = { ctx: AudioContext; music: GainNode; effects: GainNode };
+/** `song` is the bus for the current track, replaced (with a fade) when the listener switches tracks. */
+type Audio = { ctx: AudioContext; music: GainNode; song: GainNode; effects: GainNode };
 let audio: Audio | null = null;
 
 function createAudio(): Audio | null {
@@ -65,6 +92,8 @@ function createAudio(): Audio | null {
   const music = ctx.createGain();
   music.gain.value = MUSIC_LEVEL;
   music.connect(master);
+  const song = ctx.createGain();
+  song.connect(music);
   const effects = ctx.createGain();
   effects.gain.value = EFFECTS_LEVEL;
   effects.connect(master);
@@ -74,7 +103,7 @@ function createAudio(): Audio | null {
     else if (state.enabled) void ctx.resume();
   });
 
-  return { ctx, music, effects };
+  return { ctx, music, song, effects };
 }
 
 // ---------- Carol scheduler ----------
@@ -107,20 +136,33 @@ function arrange(carol: Carol): Arrangement {
 const arrangements: Arrangement[] = [];
 const arrangement = (index: number) => (arrangements[index] ??= arrange(CAROLS[index]));
 
-let song = { index: 0, start: 0, next: 0 };
+/** The carol being scheduled: which one, when it started (AudioContext time), and its next note. */
+let song: { index: number; start: number; next: number } | null = null;
 let pump: number | undefined;
 
+/** The carol to play after `previous`: the chosen one, or in a mix any other carol at random. */
+function pickCarol(previous: number | null) {
+  if (state.track !== "mix") return CAROLS.findIndex((c) => c.id === state.track);
+  const choices = CAROLS.map((_, i) => i).filter((i) => i !== previous);
+  return choices[Math.floor(Math.random() * choices.length)];
+}
+
+function beginCarol(index: number, start: number) {
+  song = { index, start, next: 0 };
+  setState({ nowPlaying: CAROLS[index].title });
+}
+
 function startMusic() {
-  if (!audio || pump !== undefined) return;
-  song = { index: Math.floor(Math.random() * CAROLS.length), start: audio.ctx.currentTime + 0.2, next: 0 };
-  pump = window.setInterval(scheduleMusic, PUMP_MS);
+  if (!audio) return;
+  pump ??= window.setInterval(scheduleMusic, PUMP_MS);
+  if (!song) beginCarol(pickCarol(null), audio.ctx.currentTime + 0.2);
   scheduleMusic();
 }
 
 /** Schedule every note that starts within the lookahead window, moving on to the next carol when one ends. */
 function scheduleMusic() {
-  if (!audio) return;
-  const { ctx, music } = audio;
+  if (!audio || !song) return;
+  const { ctx, song: out } = audio;
   const horizon = ctx.currentTime + LOOKAHEAD;
 
   for (;;) {
@@ -128,14 +170,26 @@ function scheduleMusic() {
     while (song.next < hits.length && song.start + hits[song.next].at < horizon) {
       const hit = hits[song.next++];
       const at = Math.max(song.start + hit.at, ctx.currentTime);
-      if (hit.voice === "melody") bell(ctx, music, hit.hz, at, 0.5, 1.2 + hit.length);
-      else if (hit.voice === "bass") bass(ctx, music, hit.hz, at, hit.length);
-      else jingle(ctx, music, at, 0.22);
+      if (hit.voice === "melody") bell(ctx, out, hit.hz, at, 0.5, 1.2 + hit.length);
+      else if (hit.voice === "bass") bass(ctx, out, hit.hz, at, hit.length);
+      else jingle(ctx, out, at, 0.22);
     }
     const nextStart = song.start + length + PAUSE_BETWEEN_CAROLS;
     if (song.next < hits.length || nextStart >= horizon) return;
-    song = { index: (song.index + 1) % CAROLS.length, start: nextStart, next: 0 };
+    beginCarol(pickCarol(song.index), nextStart);
   }
+}
+
+/** Fade out whatever is playing and start the chosen track straight away. */
+function restartMusic() {
+  if (!audio) return;
+  const { ctx, music, song: old } = audio;
+  old.gain.setTargetAtTime(0, ctx.currentTime, 0.06);
+  setTimeout(() => old.disconnect(), 800);
+  audio.song = ctx.createGain();
+  audio.song.connect(music);
+  song = null;
+  startMusic();
 }
 
 // ---------- Public API ----------
@@ -154,18 +208,41 @@ export function unlockSound() {
   if (state.enabled && !state.ready) start();
 }
 
-/** The music button: starts sound if it isn't playing, otherwise turns it off. Remembered across visits. */
-export function toggleSound() {
-  const enabled = !(state.enabled && state.ready);
-  try {
-    localStorage.setItem(STORAGE_KEY, enabled ? "on" : "off");
-  } catch {
-    // Private mode or storage disabled: the choice just won't be remembered.
-  }
-  setState({ enabled });
-  if (enabled) start();
-  else void audio?.ctx.suspend();
+/** Turn sound on and start the music. Call from a user gesture. */
+export function turnSoundOn() {
+  save(KEYS.enabled, "on");
+  if (!state.enabled) setState({ enabled: true });
+  start();
 }
+
+/** Turn sound off and remember it. */
+export function turnSoundOff() {
+  save(KEYS.enabled, "off");
+  setState({ enabled: false });
+  void audio?.ctx.suspend();
+}
+
+/** The music button: starts sound if it isn't playing, otherwise turns it off. */
+export function toggleSound() {
+  if (state.enabled && state.ready) turnSoundOff();
+  else turnSoundOn();
+}
+
+/** Pick a carol (or the mix) and play it now, turning sound on. Call from a user gesture. */
+export function chooseTrack(track: TrackId) {
+  save(KEYS.track, track);
+  setState({ track });
+  // Switching to the mix keeps the current carol going; picking a different carol starts it now.
+  const current = song ? CAROLS[song.index].id : null;
+  if (track !== "mix" && track !== current) restartMusic();
+  turnSoundOn();
+}
+
+/** The carols a listener can choose from, in menu order. */
+export const TRACKS: { id: TrackId; title: string }[] = [
+  { id: "mix", title: "Mix" },
+  ...CAROLS.map(({ id, title }) => ({ id, title })),
+];
 
 /** Play a sound effect, dipping the music under it. Silent until sound is unlocked, or when it's off. */
 export function playSound(effect: SoundEffect) {

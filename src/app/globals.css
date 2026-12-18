@@ -16,6 +16,8 @@
   --animate-rise: rise 0.45s ease-out both;
   --animate-spin-slow: spin 14s linear infinite;
   --animate-shimmer: shimmer 2.8s ease-in-out infinite;
+  --animate-twinkle: twinkle 2.6s ease-in-out infinite;
+  --animate-glow: glow 4s ease-in-out infinite;
 
   @keyframes fall {
     from { transform: translate3d(0, -10vh, 0); }
@@ -41,6 +43,14 @@
   }
   @keyframes rise {
     from { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes twinkle {
+    0%, 100% { opacity: 0.25; transform: scale(0.7); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+  @keyframes glow {
+    0%, 100% { opacity: 0.55; transform: scale(0.94); }
+    50% { opacity: 0.9; transform: scale(1.04); }
   }
   @keyframes shimmer {
     0% { transform: translateX(-120%); }

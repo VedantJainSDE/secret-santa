@@ -1,114 +1,30 @@
-import { Suspense } from "react";
+import { EnterButton } from "@/components/entry/enter-button";
+import { GiftEmblem } from "@/components/entry/gift-emblem";
 import { HeroScene } from "@/components/festive/hero-scene";
-import { PeekingReindeer } from "@/components/festive/reindeer";
 import { Sleigh } from "@/components/festive/sleigh";
 import { Snowfall } from "@/components/festive/snowfall";
-import { SnowCap } from "@/components/festive/snow-cap";
-import { MyGroups } from "@/components/home/my-groups";
-import { SignInForm } from "@/components/home/sign-in-card";
-import { StartPanel } from "@/components/home/start-panel";
-import { Icon, type IconName } from "@/components/ui/icon";
-import { Wordmark } from "@/components/wordmark";
-import { getCurrentUser } from "@/server/auth/session";
-import { listMyGroups } from "@/server/groups/queries";
 
-const highlights: Array<[IconName, string]> = [
-  ["link", "Invite with one code or link"],
-  ["shield", "A fair draw that respects who to avoid"],
-  ["msg", "One anonymous question for your giftee"],
-];
-
-const steps: Array<[IconName, string, string]> = [
-  ["users", "Gather your crew", "Share a code like XMAS-7722. Everyone verifies once by email, and the organizer sets the budget."],
-  ["pen", "Wishes and no-go's", "Leave a riddle, a 3-emoji clue, things to avoid and up to three people you'd rather not draw."],
-  ["gift", "Tap to unwrap", "Names are drawn fairly. Unwrap your match, ask one anonymous question, then reveal all at the party."],
-];
-
-export default function HomePage() {
+/** The front door: a festive full-screen welcome whose one button opens the app with music on. */
+export default function EntryPage() {
   return (
-    <main className="pb-20">
-      <section className="hero-bg relative overflow-hidden text-white">
-        <Snowfall count={40} />
-        <HeroScene />
-        <Sleigh className="top-24" />
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-8">
-          <nav className="flex h-16 items-center sm:h-[72px]">
-            <Wordmark />
-          </nav>
-          <div className="grid items-center gap-10 pb-24 pt-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:pb-32 lg:pt-12">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-amber-300">Gift exchange, sorted</p>
-              <h1 className="mt-3 text-5xl font-semibold tracking-[-0.04em] sm:text-6xl">Secret Santa</h1>
-              <p className="mt-4 max-w-md text-[17px] leading-7 text-red-100">
-                Draw names, collect wishlists and unwrap your match. One link for the whole crew, no passwords.
-              </p>
-              <ul className="mt-8 hidden space-y-3 sm:block">
-                {highlights.map(([icon, text]) => (
-                  <li key={text} className="flex items-center gap-3 text-[15px]">
-                    <span className="flex size-8 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-amber-300">
-                      <Icon name={icon} size={16} />
-                    </span>
-                    {text}
-                  </li>
-                ))}
-              </ul>
-            </div>
-            <div className="card p-6 text-slate-900">
-              <SnowCap />
-              <PeekingReindeer className="right-6" delay="1s" />
-              <Suspense fallback={<div className="h-72 animate-pulse rounded-xl bg-slate-100" />}>
-                <StartCard />
-              </Suspense>
-            </div>
-          </div>
-        </div>
-      </section>
+    <main className="hero-bg relative isolate flex min-h-dvh flex-col items-center justify-center overflow-hidden px-6 pb-24 pt-16 text-center text-white">
+      <Snowfall count={70} />
+      <HeroScene />
+      <Sleigh className="top-[10%]" />
 
-      <Suspense fallback={null}>
-        <SignedInGroups />
-      </Suspense>
-
-      <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-8">
-        <p className="text-center text-[11px] font-semibold uppercase tracking-[0.08em] text-red-700">How it works</p>
-        <h2 className="mt-2 text-center text-3xl font-semibold tracking-[-0.03em]">Three stages. Zero spreadsheets.</h2>
-        <ol className="mt-10 grid gap-4 md:grid-cols-3">
-          {steps.map(([icon, title, body], i) => (
-            <li key={title} className="card p-6">
-              <div className="flex items-center justify-between">
-                <span className="flex size-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                  <Icon name={icon} />
-                </span>
-                <span className="font-mono text-sm text-slate-400">0{i + 1}</span>
-              </div>
-              <h3 className="mt-5 font-semibold">{title}</h3>
-              <p className="mt-2 text-[15px] leading-6 text-slate-600">{body}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <div className="relative flex flex-col items-center">
+        <GiftEmblem className="animate-rise" />
+        <p className="mt-8 animate-rise text-[11px] font-semibold uppercase tracking-[0.24em] text-amber-300 [animation-delay:120ms]">
+          Gift exchange, sorted
+        </p>
+        <h1 className="mt-3 animate-rise text-[clamp(3.25rem,13vw,6.75rem)] font-semibold leading-[0.95] tracking-[-0.045em] [animation-delay:200ms]">
+          Secret Santa
+        </h1>
+        <p className="mt-5 max-w-sm animate-rise text-[17px] leading-7 text-red-100 [animation-delay:280ms]">
+          Draw names, swap wishes and unwrap the surprise, together.
+        </p>
+        <EnterButton className="mt-10 animate-rise [animation-delay:360ms]" />
+      </div>
     </main>
   );
-}
-
-async function StartCard() {
-  const user = await getCurrentUser();
-  return user ? (
-    <>
-      <h2 className="text-xl font-semibold tracking-[-0.01em]">Start a Secret Santa</h2>
-      <p className="mb-6 mt-1 text-sm text-slate-500">Takes 30 seconds. Your crew joins with a code.</p>
-      <StartPanel />
-    </>
-  ) : (
-    <>
-      <h2 className="text-xl font-semibold tracking-[-0.01em]">Sign in to play</h2>
-      <p className="mb-6 mt-1 text-sm text-slate-500">We&apos;ll email you a 6-digit code.</p>
-      <SignInForm />
-    </>
-  );
-}
-
-async function SignedInGroups() {
-  const user = await getCurrentUser();
-  if (!user) return null;
-  return <MyGroups groups={await listMyGroups(user.id)} name={user.name} />;
 }

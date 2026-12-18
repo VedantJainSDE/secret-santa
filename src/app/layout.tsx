@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
-import { SoundToggle } from "@/components/ui/sound-toggle";
+import { Suspense } from "react";
+import { SoundControl } from "@/components/ui/sound-control";
 import { ToastProvider } from "@/components/ui/toast";
 import "./globals.css";
 
@@ -19,7 +20,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
       <body className="min-h-dvh font-sans">
         <ToastProvider>{children}</ToastProvider>
-        <SoundToggle />
+        {/* Reads the pathname, which is dynamic on some routes. */}
+        <Suspense fallback={null}>
+          <SoundControl />
+        </Suspense>
       </body>
     </html>
   );
