@@ -4,6 +4,7 @@ import { z } from "zod";
 import { parse, requireUser, runAction } from "@/server/action";
 import * as groups from "@/server/groups/commands";
 import {
+  addMemberSchema,
   answerSchema,
   createGroupSchema,
   groupCodeSchema,
@@ -34,6 +35,14 @@ export async function updateBudgetAction(input: { groupId: string; budgetMin: nu
     const { groupId, ...budget } = parse(updateBudgetSchema, input);
     await groups.updateBudget(user.id, groupId, budget);
   }, { message: "Budget updated." });
+}
+
+export async function addMemberAction(input: { groupId: string; name: string; email: string }) {
+  return runAction(async () => {
+    const user = await requireUser();
+    const { groupId, ...person } = parse(addMemberSchema, input);
+    return groups.addMember(user.id, groupId, person);
+  }, { message: ({ name }) => `${name} was added and emailed a link.` });
 }
 
 export async function removeMemberAction(input: { groupId: string; memberId: string }) {

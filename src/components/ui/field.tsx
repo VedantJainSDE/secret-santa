@@ -9,7 +9,8 @@ export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElem
 }
 
 export function Textarea({ className, ...props }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={cn(control, "min-h-24 resize-none py-2.5 leading-6", className)} />;
+  // Grows with what's typed (where the browser supports field-sizing), then scrolls.
+  return <textarea {...props} className={cn(control, "min-h-24 max-h-80 resize-none py-2.5 leading-6 [field-sizing:content]", className)} />;
 }
 
 export function Field({ label, hint, htmlFor, children, aside }: { label: string; hint?: ReactNode; htmlFor?: string; children: ReactNode; aside?: ReactNode }) {

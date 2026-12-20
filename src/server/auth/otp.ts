@@ -2,6 +2,7 @@ import "server-only";
 import { OTP } from "@/lib/constants";
 import { db } from "../db";
 import { UserError } from "../errors";
+import { announceGroupChange } from "../live/changes";
 import { sendMail } from "../mail";
 import { otpEmail } from "../mail/templates";
 import { generateOtp, hashOtp, safeEqual } from "./crypto";
@@ -68,9 +69,16 @@ export async function verifyOtp(email: string, code: string): Promise<string> {
     throw new UserError(left > 0 ? `Wrong code. ${left} ${left === 1 ? "try" : "tries"} left.` : "Too many wrong tries. Request a new code.");
   }
 
+  const before = await db.user.findUnique({ where: { email }, select: { emailVerifiedAt: true } });
   const [, user] = await db.$transaction([
     db.otpCode.update({ where: { id: otp.id }, data: { consumedAt: new Date() } }),
     db.user.update({ where: { email }, data: { emailVerifiedAt: new Date() }, select: { id: true } }),
   ]);
+
+  // First sign-in: groups they're already in (e.g. added by an organizer) now show them as verified.
+  if (!before?.emailVerifiedAt) {
+    const memberships = await db.groupMember.findMany({ where: { userId: user.id }, select: { groupId: true } });
+    await Promise.all(memberships.map((m) => announceGroupChange(m.groupId)));
+  }
   return user.id;
 }

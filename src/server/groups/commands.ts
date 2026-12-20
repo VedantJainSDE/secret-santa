@@ -8,7 +8,7 @@ import { db } from "../db";
 import { announceGroupChange } from "../live/changes";
 import { assertUser, UserError } from "../errors";
 import { sendMany } from "../mail";
-import { formsOpenEmail, matchReadyEmail, reminderEmail } from "../mail/templates";
+import { addedToGroupEmail, formsOpenEmail, matchReadyEmail, reminderEmail } from "../mail/templates";
 import { generateGroupCode } from "./codes";
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -44,11 +44,19 @@ function notifyLater(build: () => Promise<Parameters<typeof sendMany>[0]>) {
   after(async () => sendMany(await build()));
 }
 
+/**
+ * Everyone in the group. Unverified lobby players are dropped when wishlists open, so from then on
+ * the only unverified members are people the organizer added by email, who should hear about the draw.
+ */
 const membersToNotify = (groupId: string) =>
   db.groupMember.findMany({
-    where: { groupId, user: { emailVerifiedAt: { not: null } } },
+    where: { groupId },
     select: { user: { select: { email: true, name: true } } },
   });
+
+/** While wishlists are open and the deadline hasn't passed. */
+const wishlistsOpen = (group: { stage: string; formsCloseAt: Date | null }) =>
+  group.stage === "FORMS" && (!group.formsCloseAt || group.formsCloseAt > new Date());
 
 // ─── Lobby ──────────────────────────────────────────────────────────────────
 
@@ -106,14 +114,54 @@ export async function updateBudget(userId: string, groupId: string, { budgetMin,
   await announceGroupChange(groupId);
 }
 
+/**
+ * Remove a player in the lobby, or while wishlists are open (their wishlist and blocks go with them,
+ * and blocks other players set against them are dropped too). Once names are drawn, nobody leaves.
+ */
 export async function removeMember(userId: string, groupId: string, memberId: string) {
   const group = await requireOrganizer(userId, groupId);
-  assertUser(group.stage === "LOBBY", "Players can only be removed before wishlists open.");
+  assertUser(group.stage === "LOBBY" || wishlistsOpen(group), "Players can't be removed once names are drawn.");
   const member = await db.groupMember.findFirst({ where: { id: memberId, groupId }, select: { userId: true } });
   assertUser(member, "Player not found.");
   assertUser(member.userId !== userId, "You can't remove yourself as organizer.");
+  if (group.stage === "FORMS") {
+    const count = await db.groupMember.count({ where: { groupId } });
+    assertUser(count - 1 >= RULES.minPlayers, `A draw needs at least ${RULES.minPlayers} players, so nobody else can leave.`);
+  }
   await db.groupMember.delete({ where: { id: memberId } });
   await announceGroupChange(groupId);
+}
+
+/**
+ * While wishlists are open, joining by code is closed, so the organizer adds latecomers by name and
+ * email. They get one email with a link; signing in from it lands them on their wishlist.
+ * An existing account keeps its own name.
+ */
+export async function addMember(userId: string, groupId: string, input: { name: string; email: string }) {
+  const group = await requireOrganizer(userId, groupId);
+  assertUser(wishlistsOpen(group), "Players can only be added while wishlists are open.");
+  const count = await db.groupMember.count({ where: { groupId } });
+  assertUser(count < RULES.maxPlayers, `Groups are limited to ${RULES.maxPlayers} players.`);
+
+  const user = await db.user.upsert({
+    where: { email: input.email },
+    create: { email: input.email, name: input.name },
+    update: {},
+    select: { id: true, name: true, email: true },
+  });
+  try {
+    await db.groupMember.create({ data: { groupId, userId: user.id } });
+  } catch (error) {
+    if (isUniqueViolation(error)) throw new UserError(`${user.name} is already in this group.`);
+    throw error;
+  }
+  await announceGroupChange(groupId);
+
+  const organizer = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { name: true } });
+  notifyLater(async () => [
+    addedToGroupEmail(user, { name: group.name, code: group.code, closesAt: group.formsCloseAt, organizer: organizer.name }),
+  ]);
+  return { name: user.name };
 }
 
 /**

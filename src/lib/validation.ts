@@ -80,6 +80,12 @@ export const answerSchema = z.object({
 
 export const groupIdSchema = z.object({ groupId: z.string().min(1) });
 
+export const addMemberSchema = z.object({
+  groupId: z.string().min(1),
+  name: trimmed(40).min(1, "Enter their name"),
+  email: emailSchema,
+});
+
 export const updateBudgetSchema = budgetRange
   .extend({ groupId: z.string().min(1) })
   .refine(minAtMostMax, minAtMostMaxError);

@@ -18,6 +18,7 @@ import { findEmojis } from "@/lib/emoji";
 import type { GroupView, MyWishes } from "@/lib/group-view";
 import { playSound } from "@/lib/sound/player";
 import { BudgetCard } from "./budget-card";
+import { FormsPlayersCard } from "./forms-players-card";
 import { GroupBody } from "./group-header";
 import { OrganizerLabel } from "./organizer-label";
 
@@ -65,6 +66,7 @@ export function WishesStage({ view }: { view: GroupView }) {
       aside={
         <>
           {view.viewer.isOrganizer && <OrganizerDrawCard view={view} />}
+          {view.viewer.isOrganizer && <FormsPlayersCard view={view} />}
           <BudgetCard view={view} />
           <PreviewCard name={view.viewer.name ?? "You"} {...draft} />
         </>
@@ -327,7 +329,7 @@ function PreviewCard({ name, riddle, emojiClue, pleaseNo }: { name: string; ridd
             ))}
           </div>
         )}
-        {riddle && <p className="text-sm leading-5 text-slate-700">&ldquo;{riddle}&rdquo;</p>}
+        {riddle && <p className="whitespace-pre-line text-sm leading-5 text-slate-700 [overflow-wrap:anywhere]">&ldquo;{riddle}&rdquo;</p>}
         {pleaseNo.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {pleaseNo.map((p) => (

@@ -50,6 +50,14 @@ export const formsOpenEmail = (to: Recipient, group: { name: string; code: strin
     `Leave a riddle, a three-emoji clue and anything you'd rather not get before ${group.closesAt.toUTCString()}.`,
   ], { label: "Write my wishlist", href: groupUrl(group.code) });
 
+export const addedToGroupEmail = (to: Recipient, group: { name: string; code: string; closesAt: Date | null; organizer: string }) =>
+  message(to, `You're in ${group.name}`, "You've been added to a Secret Santa", [
+    `Hi ${to.name}, ${group.organizer} added you to ${group.name}, and wishlists are open now.`,
+    group.closesAt
+      ? `Leave a riddle, a three-emoji clue and anything you'd rather not get before ${group.closesAt.toUTCString()}.`
+      : "Leave a riddle, a three-emoji clue and anything you'd rather not get before names are drawn.",
+  ], { label: "Write my wishlist", href: groupUrl(group.code) });
+
 export const reminderEmail = (to: Recipient, group: { name: string; code: string }) =>
   message(to, `24 hours left: ${group.name}`, "Your wishlist is still empty", [
     `Hi ${to.name}, names in ${group.name} are drawn in about a day.`,

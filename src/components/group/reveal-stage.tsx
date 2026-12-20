@@ -99,7 +99,7 @@ function MatchDetails({ view, match }: { view: GroupView; match: MyMatch }) {
 
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
         <Eyebrow className="text-slate-500">Riddle</Eyebrow>
-        <p className="mt-1 text-[15px] leading-6">{receiver.riddle ? `“${receiver.riddle}”` : "No hint this time. Go with your gut!"}</p>
+        <p className="mt-1 whitespace-pre-line text-[15px] leading-6 [overflow-wrap:anywhere]">{receiver.riddle ? `“${receiver.riddle}”` : "No hint this time. Go with your gut!"}</p>
       </div>
 
       {receiver.pleaseNo.length > 0 && (
@@ -178,9 +178,9 @@ function SantaAskedCard({ view, question }: { view: GroupView; question: NonNull
           <p className="text-[13px] text-amber-800">Your reply stays anonymous too</p>
         </div>
       </div>
-      <p className="rounded-xl bg-white p-3 text-[15px]">{question.text}</p>
+      <p className="whitespace-pre-line rounded-xl bg-white p-3 text-[15px] [overflow-wrap:anywhere]">{question.text}</p>
       {question.answer ? (
-        <p className="mt-3 text-sm text-amber-900">You replied: “{question.answer}”</p>
+        <p className="mt-3 whitespace-pre-line text-sm text-amber-900 [overflow-wrap:anywhere]">You replied: “{question.answer}”</p>
       ) : view.stage === "MATCHED" ? (
         <form
           className="mt-3 space-y-2"
@@ -203,7 +203,7 @@ function Bubble({ from, mine, children }: { from: string; mine?: boolean; childr
   return (
     <div className={cn("flex flex-col gap-1", mine ? "items-end" : "items-start")}>
       <span className="text-xs text-slate-500">{from}</span>
-      <p className={cn("max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-5", mine ? "bg-red-600 text-white" : "bg-slate-100 text-slate-900")}>{children}</p>
+      <p className={cn("max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-[15px] leading-5 [overflow-wrap:anywhere]", mine ? "bg-red-600 text-white" : "bg-slate-100 text-slate-900")}>{children}</p>
     </div>
   );
 }

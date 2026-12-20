@@ -4,11 +4,11 @@ export const RULES = {
   maxPlayers: 100,
   maxBlocks: 3,
   emojiClueLength: 3,
-  riddleMaxLength: 200,
+  riddleMaxLength: 1000,
   pleaseNoMax: 8,
   pleaseNoMaxLength: 32,
-  questionMaxLength: 200,
-  answerMaxLength: 300,
+  questionMaxLength: 1000,
+  answerMaxLength: 1000,
 } as const;
 
 export const OTP = {
